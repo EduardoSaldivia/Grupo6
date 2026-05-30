@@ -1,0 +1,2045 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Despliegue · Sistema de Clasificación de Depósitos Hospitalarios</title>
+
+<!-- Fuentes -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+<!-- Font Awesome -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+<!-- AOS -->
+<link href="https://cdnjs.cloudflare.com/ajax/libs/aos/2.3.4/aos.css" rel="stylesheet">
+
+<!-- Chart.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+<style>
+:root{
+  --bg-0:#05060f;
+  --bg-1:#0a0d1f;
+  --bg-2:#10153a;
+  --primary:#6c5ce7;
+  --primary-2:#8e7bff;
+  --accent:#22d3ee;
+  --accent-2:#a855f7;
+  --pink:#ec4899;
+  --green:#10b981;
+  --yellow:#f59e0b;
+  --red:#ef4444;
+  --text:#e6e9ff;
+  --text-dim:#a4a8c7;
+  --card:rgba(255,255,255,0.04);
+  --card-border:rgba(255,255,255,0.08);
+  --glow:0 0 40px rgba(108,92,231,0.35);
+}
+
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{
+  font-family:'Inter',sans-serif;
+  background:var(--bg-0);
+  color:var(--text);
+  overflow-x:hidden;
+  line-height:1.6;
+  position:relative;
+}
+
+.bg-canvas{
+  position:fixed;inset:0;z-index:-2;
+  background:
+    radial-gradient(1200px 800px at 10% 10%, rgba(108,92,231,0.25), transparent 60%),
+    radial-gradient(900px 700px at 90% 30%, rgba(34,211,238,0.18), transparent 60%),
+    radial-gradient(800px 600px at 50% 90%, rgba(168,85,247,0.18), transparent 60%),
+    linear-gradient(180deg, #05060f, #07091a 50%, #05060f);
+}
+.bg-grid{
+  position:fixed;inset:0;z-index:-1;
+  background-image:
+    linear-gradient(rgba(108,92,231,0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(108,92,231,0.06) 1px, transparent 1px);
+  background-size:60px 60px;
+  mask-image:radial-gradient(ellipse at center, rgba(0,0,0,1) 30%, transparent 80%);
+  -webkit-mask-image:radial-gradient(ellipse at center, rgba(0,0,0,1) 30%, transparent 80%);
+}
+.particles{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;}
+.particle{
+  position:absolute;width:6px;height:6px;border-radius:50%;
+  background:radial-gradient(circle, rgba(142,123,255,0.9), rgba(142,123,255,0));
+  animation:float linear infinite;opacity:0.6;
+}
+@keyframes float{
+  0%{transform:translateY(110vh) translateX(0);opacity:0;}
+  10%{opacity:0.6;}90%{opacity:0.6;}
+  100%{transform:translateY(-10vh) translateX(50px);opacity:0;}
+}
+
+/* Topbar */
+.topbar{
+  position:fixed;top:0;left:0;right:0;z-index:40;
+  padding:14px 40px;display:flex;justify-content:space-between;align-items:center;
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  background:linear-gradient(180deg, rgba(5,6,15,0.7), rgba(5,6,15,0));
+  transition:all .3s ease;
+}
+.logo{
+  font-family:'Space Grotesk', sans-serif;font-weight:700;font-size:1.7rem;
+  display:flex;align-items:center;gap:10px;letter-spacing:0.5px;
+}
+.logo i{color:var(--accent);font-size:1.4rem;filter:drop-shadow(0 0 10px var(--accent));}
+.logo span{
+  background:linear-gradient(135deg, #fff, #8e7bff);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+}
+.topbar-nav{display:flex;gap:8px;}
+.topbar-nav a{
+  color:var(--text-dim);text-decoration:none;font-size:0.88rem;
+  padding:8px 14px;border-radius:10px;transition:all .2s ease;
+}
+.topbar-nav a:hover{color:white;background:rgba(255,255,255,0.06);}
+
+/* Sidebar */
+.sidebar{
+  position:fixed;top:50%;left:24px;
+  transform:translateY(-50%);z-index:50;
+  display:flex;flex-direction:column;gap:14px;padding:14px 10px;
+  background:rgba(10,13,31,0.55);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid var(--card-border);border-radius:18px;
+}
+.sidebar a{
+  width:38px;height:38px;display:flex;align-items:center;justify-content:center;
+  color:var(--text-dim);border-radius:12px;
+  transition:all .3s ease;position:relative;text-decoration:none;
+}
+.sidebar a:hover, .sidebar a.active{
+  background:linear-gradient(135deg, rgba(108,92,231,0.4), rgba(34,211,238,0.3));
+  color:white;transform:scale(1.08);
+  box-shadow:0 0 18px rgba(108,92,231,0.5);
+}
+.sidebar a span.tip{
+  position:absolute;left:56px;
+  background:rgba(10,13,31,0.95);
+  border:1px solid var(--card-border);
+  padding:6px 12px;border-radius:8px;font-size:12px;
+  white-space:nowrap;opacity:0;pointer-events:none;
+  transition:opacity .2s ease;color:var(--text);
+}
+.sidebar a:hover span.tip{opacity:1;}
+
+/* Hero del panel de despliegue */
+.deploy-hero{
+  padding:140px 8vw 60px;max-width:1400px;margin:0 auto;position:relative;
+}
+.deploy-hero-content{
+  display:grid;grid-template-columns:1.4fr 1fr;gap:30px;align-items:flex-end;
+}
+@media(max-width:980px){.deploy-hero-content{grid-template-columns:1fr;}}
+.deploy-badge{
+  display:inline-flex;align-items:center;gap:10px;padding:8px 18px;
+  background:rgba(34,211,238,0.08);border:1px solid rgba(34,211,238,0.3);
+  border-radius:50px;color:var(--accent);font-size:0.85rem;font-weight:500;margin-bottom:24px;
+}
+.deploy-hero h1{
+  font-family:'Space Grotesk', sans-serif;
+  font-size:clamp(2rem, 4.5vw, 3.4rem);
+  font-weight:700;line-height:1.1;letter-spacing:-1px;margin-bottom:18px;
+}
+.gradient-text{
+  background:linear-gradient(135deg, #fff 0%, #8e7bff 50%, #22d3ee 100%);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+}
+.deploy-hero p.lead{font-size:1.05rem;color:var(--text-dim);max-width:680px;}
+
+.model-card-hero{
+  padding:24px;border-radius:20px;
+  background:linear-gradient(135deg, rgba(16,185,129,0.12), rgba(34,211,238,0.08));
+  border:1px solid rgba(16,185,129,0.3);
+  backdrop-filter:blur(12px);
+}
+.model-card-hero .ttl{color:var(--text-dim);font-size:0.78rem;text-transform:uppercase;letter-spacing:1.5px;}
+.model-card-hero .name{
+  font-family:'Space Grotesk',sans-serif;font-size:1.8rem;font-weight:700;margin:6px 0 14px;
+  background:linear-gradient(135deg,#10b981,#22d3ee);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+}
+.model-card-hero .crit{color:var(--text-dim);font-size:0.78rem;text-transform:uppercase;letter-spacing:1.5px;margin-top:8px;}
+.model-card-hero .crit-val{font-family:'Space Grotesk',sans-serif;font-size:1.05rem;font-weight:600;color:var(--text);margin-top:4px;}
+
+/* Panel principal */
+.panel-section{padding:0 8vw 60px;max-width:1400px;margin:0 auto;}
+.panel-layout{
+  display:grid;grid-template-columns:1.15fr 0.85fr;gap:24px;align-items:start;
+}
+@media(max-width:980px){.panel-layout{grid-template-columns:1fr;}}
+
+.panel{
+  background:var(--card);
+  border:1px solid var(--card-border);
+  border-radius:22px;
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  overflow:hidden;
+}
+.panel-header{
+  padding:22px 26px;
+  border-bottom:1px solid var(--card-border);
+  background:linear-gradient(180deg, rgba(108,92,231,0.06), transparent);
+}
+.panel-header h2{
+  margin:0;font-size:1.25rem;
+  font-family:'Space Grotesk',sans-serif;
+  color:var(--text);
+}
+.panel-header p{margin:8px 0 0;color:var(--text-dim);font-size:0.92rem;}
+.panel-body{padding:24px 26px;}
+
+.form-grid{
+  display:grid;grid-template-columns:repeat(2,1fr);gap:18px;
+}
+@media(max-width:560px){.form-grid{grid-template-columns:1fr;}}
+.field{display:flex;flex-direction:column;gap:8px;}
+.field label{
+  font-weight:600;font-size:0.78rem;text-transform:uppercase;letter-spacing:1px;color:var(--text-dim);
+}
+.field select{
+  width:100%;background:rgba(10,13,31,0.6);
+  color:var(--text);border:1px solid var(--card-border);
+  padding:12px 14px;border-radius:12px;font-size:0.92rem;
+  outline:none;transition:all .2s;font-family:inherit;
+}
+.field select:focus{
+  border-color:var(--primary-2);box-shadow:0 0 0 3px rgba(108,92,231,0.15);
+}
+.field .helper{font-size:0.74rem;color:var(--text-dim);line-height:1.4;}
+
+.info-box{
+  margin-top:22px;border:1px solid var(--card-border);
+  background:rgba(10,13,31,0.4);
+  border-radius:16px;padding:18px;
+}
+.info-box h3{
+  margin:0 0 12px;color:var(--text);font-size:0.95rem;
+  font-family:'Space Grotesk',sans-serif;display:flex;align-items:center;gap:8px;
+}
+.info-box h3 i{color:var(--accent);}
+.internal-grid{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:10px;
+}
+@media(max-width:560px){.internal-grid{grid-template-columns:1fr;}}
+.internal-item{
+  background:rgba(255,255,255,0.03);border:1px solid var(--card-border);
+  border-radius:12px;padding:12px;
+}
+.internal-item span{
+  display:block;font-size:0.7rem;color:var(--text-dim);
+  margin-bottom:5px;text-transform:uppercase;letter-spacing:0.8px;
+}
+.internal-item strong{
+  font-size:0.92rem;color:var(--text);
+  font-family:'Space Grotesk',sans-serif;
+}
+
+.actions{display:flex;gap:12px;margin-top:22px;}
+.btn{
+  border:none;border-radius:14px;padding:13px 18px;
+  font-size:0.92rem;font-weight:700;cursor:pointer;
+  font-family:inherit;transition:all .2s ease;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+}
+.btn-primary{
+  flex:1;background:linear-gradient(135deg, #6c5ce7, #22d3ee);color:white;
+  box-shadow:0 10px 24px rgba(108,92,231,0.3);
+}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 14px 30px rgba(108,92,231,0.45);}
+.btn-secondary{
+  background:rgba(255,255,255,0.04);color:var(--text);
+  border:1px solid var(--card-border);
+}
+.btn-secondary:hover{background:rgba(255,255,255,0.08);}
+
+.result{
+  display:none;margin-top:22px;border-radius:18px;padding:22px;
+  border:1px solid var(--card-border);background:rgba(10,13,31,0.4);
+  animation:fadeIn 0.25s ease;
+}
+@keyframes fadeIn{
+  from{opacity:0;transform:translateY(8px);}
+  to{opacity:1;transform:translateY(0);}
+}
+.result-top{
+  display:flex;align-items:center;gap:16px;margin-bottom:14px;
+}
+.signal{
+  width:60px;height:60px;border-radius:16px;
+  display:grid;place-items:center;font-size:30px;
+  background:rgba(255,255,255,0.05);
+}
+.result h3{margin:0;font-size:1.3rem;font-family:'Space Grotesk',sans-serif;}
+.result p{margin:5px 0 0;line-height:1.5;color:var(--text-dim);font-size:0.92rem;}
+
+.result.alta{background:rgba(239,68,68,0.08);border-color:rgba(239,68,68,0.35);}
+.result.alta h3,.result.alta .probability-value{color:#ff8585;}
+.result.manual{background:rgba(245,158,11,0.08);border-color:rgba(245,158,11,0.35);}
+.result.manual h3,.result.manual .probability-value{color:#fbbf24;}
+.result.estandar{background:rgba(16,185,129,0.08);border-color:rgba(16,185,129,0.35);}
+.result.estandar h3,.result.estandar .probability-value{color:#34d399;}
+
+.probability-box{
+  background:rgba(0,0,0,0.25);border-radius:14px;padding:14px;margin-top:14px;
+}
+.probability-row{
+  display:flex;justify-content:space-between;align-items:center;
+  margin-bottom:10px;font-weight:700;gap:12px;font-size:0.85rem;color:var(--text-dim);
+}
+.probability-value{font-size:1.5rem;font-weight:900;font-family:'Space Grotesk',sans-serif;}
+.bar{height:10px;border-radius:999px;background:rgba(255,255,255,0.06);overflow:hidden;}
+.bar-fill{
+  height:100%;width:0%;border-radius:999px;transition:width 0.35s ease;
+  background:linear-gradient(90deg,#6c5ce7,#22d3ee);
+}
+
+.side-panel{display:grid;gap:18px;}
+.metric-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;}
+.metric{
+  background:rgba(10,13,31,0.4);border:1px solid var(--card-border);
+  border-radius:14px;padding:14px;
+}
+.metric span{
+  color:var(--text-dim);font-size:0.7rem;display:block;margin-bottom:5px;
+  text-transform:uppercase;letter-spacing:1px;
+}
+.metric strong{
+  font-size:1.4rem;
+  font-family:'Space Grotesk',sans-serif;
+  background:linear-gradient(135deg,#8e7bff,#22d3ee);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+}
+
+.legend{display:grid;gap:10px;}
+.legend-item{
+  display:flex;gap:12px;align-items:flex-start;
+  padding:12px;border-radius:12px;
+  border:1px solid var(--card-border);background:rgba(10,13,31,0.4);
+}
+.dot{
+  width:13px;height:13px;border-radius:999px;margin-top:4px;flex:0 0 auto;
+}
+.dot.green{background:var(--green);box-shadow:0 0 12px rgba(16,185,129,0.5);}
+.dot.yellow{background:var(--yellow);box-shadow:0 0 12px rgba(245,158,11,0.5);}
+.dot.red{background:var(--red);box-shadow:0 0 12px rgba(239,68,68,0.5);}
+.legend-item strong{display:block;color:var(--text);margin-bottom:3px;font-size:0.95rem;}
+.legend-item small{color:var(--text-dim);line-height:1.35;font-size:0.82rem;}
+
+.table-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:0.85rem;}
+th,td{padding:12px;border-bottom:1px solid var(--card-border);text-align:left;}
+th{color:var(--primary-2);background:rgba(108,92,231,0.08);font-size:0.78rem;text-transform:uppercase;letter-spacing:0.5px;}
+td{color:var(--text-dim);}
+tr:hover td{background:rgba(108,92,231,0.04);color:var(--text);}
+.tag{
+  display:inline-flex;padding:4px 10px;border-radius:999px;
+  font-size:0.72rem;font-weight:700;white-space:nowrap;text-transform:uppercase;letter-spacing:0.5px;
+}
+.tag.green{background:rgba(16,185,129,0.15);color:#34d399;border:1px solid rgba(16,185,129,0.25);}
+.tag.yellow{background:rgba(245,158,11,0.15);color:#fbbf24;border:1px solid rgba(245,158,11,0.25);}
+.tag.red{background:rgba(239,68,68,0.15);color:#ff8585;border:1px solid rgba(239,68,68,0.25);}
+
+.mini-chart{width:100%;}
+.chart-bars{
+  height:170px;display:flex;align-items:flex-end;gap:9px;
+  padding:18px 10px 8px;border-radius:14px;
+  background:linear-gradient(to top, rgba(108,92,231,0.04) 1px, transparent 1px);
+  background-size:100% 34px;
+  border:1px solid var(--card-border);
+}
+.bar-item{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;}
+.bar-value{
+  width:100%;min-height:4px;border-radius:8px 8px 4px 4px;
+  background:linear-gradient(180deg, #6c5ce7 0%, #4c3ec7 100%);
+  box-shadow:0 8px 14px rgba(108,92,231,0.18);
+  transition:transform 0.2s ease, filter 0.2s ease;
+}
+.bar-value:hover{transform:scaleY(1.05);filter:brightness(1.1);}
+.bar-value.highlight{background:linear-gradient(180deg,#22d3ee 0%,#0369a1 100%);}
+.bar-value.low{background:rgba(255,255,255,0.1);box-shadow:none;}
+.bar-item span{font-size:0.72rem;color:var(--text-dim);font-weight:700;}
+.chart-caption{
+  margin-top:12px;padding:12px 14px;border-radius:12px;
+  background:rgba(10,13,31,0.4);border:1px solid var(--card-border);
+  color:var(--text);font-size:0.82rem;line-height:1.5;
+}
+.chart-caption span{color:var(--text-dim);}
+
+.footnote-deploy{
+  max-width:1400px;margin:30px auto 0;padding:0 8vw;
+  color:var(--text-dim);font-size:0.84rem;line-height:1.5;
+}
+
+/* Separador entre sistema experto (principal) y documentación */
+.docs-divider{
+  max-width:1400px;margin:80px auto 0;padding:0 8vw;
+  display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px;
+  position:relative;
+}
+.docs-divider::before{
+  content:"";position:absolute;top:38px;left:8vw;right:8vw;height:1px;
+  background:linear-gradient(90deg, transparent, rgba(108,92,231,0.35), transparent);
+}
+.docs-divider .docs-chip{
+  position:relative;z-index:1;
+  display:inline-flex;align-items:center;gap:10px;
+  padding:10px 22px;border-radius:999px;
+  background:rgba(10,13,31,0.85);
+  border:1px solid var(--card-border);
+  color:var(--text-dim);font-size:0.78rem;font-weight:600;
+  text-transform:uppercase;letter-spacing:2px;
+  backdrop-filter:blur(8px);
+}
+.docs-divider .docs-chip i{color:var(--primary-2);}
+.docs-divider .docs-hint{
+  color:var(--text-dim);font-size:0.88rem;max-width:560px;opacity:0.78;
+}
+
+/* Contenedor secundario: documentación (apenas atenuada para no invadir al sistema experto) */
+.docs-wrap{
+  opacity:0.92;
+  filter:saturate(0.92);
+  transition:opacity .3s ease, filter .3s ease;
+}
+.docs-wrap:hover{opacity:1; filter:saturate(1);}
+
+/* Secciones explicativas */
+section.expl{position:relative;padding:90px 8vw;max-width:1400px;margin:0 auto;}
+.section-tag{
+  display:inline-flex;align-items:center;gap:8px;padding:6px 14px;
+  border:1px solid rgba(108,92,231,0.4);background:rgba(108,92,231,0.1);
+  color:var(--primary-2);border-radius:50px;font-size:0.78rem;font-weight:600;
+  text-transform:uppercase;letter-spacing:1.5px;margin-bottom:18px;
+}
+.section-title{
+  font-family:'Space Grotesk', sans-serif;
+  font-size:clamp(1.8rem, 3.4vw, 2.6rem);font-weight:700;
+  margin-bottom:14px;line-height:1.15;
+}
+.section-subtitle{color:var(--text-dim);font-size:1.02rem;max-width:760px;margin-bottom:40px;}
+
+.glass{
+  background:var(--card);border:1px solid var(--card-border);
+  border-radius:18px;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  transition:all .3s ease;
+}
+.glass:hover{transform:translateY(-4px);border-color:rgba(142,123,255,0.4);box-shadow:0 16px 40px rgba(108,92,231,0.15);}
+
+.feature-grid{display:grid;grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));gap:20px;margin-top:24px;}
+.feature-card{padding:24px;}
+.feature-icon{
+  width:50px;height:50px;border-radius:14px;
+  background:linear-gradient(135deg, rgba(108,92,231,0.3), rgba(34,211,238,0.2));
+  display:flex;align-items:center;justify-content:center;font-size:1.3rem;
+  margin-bottom:14px;color:var(--accent);
+  box-shadow:inset 0 0 18px rgba(108,92,231,0.18);
+}
+.feature-card h3{font-family:'Space Grotesk',sans-serif;font-size:1.05rem;margin-bottom:8px;}
+.feature-card p{color:var(--text-dim);font-size:0.88rem;}
+
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit, minmax(150px, 1fr));gap:14px;margin-bottom:24px;}
+.kpi{padding:20px;text-align:center;}
+.kpi i{font-size:1.5rem;color:var(--accent);margin-bottom:8px;display:block;}
+.kpi .v{
+  font-family:'Space Grotesk',sans-serif;font-size:1.6rem;font-weight:700;
+  background:linear-gradient(135deg,#fff,#8e7bff);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+}
+.kpi .l{color:var(--text-dim);font-size:0.78rem;margin-top:4px;}
+
+.dataset-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:26px;margin-top:24px;}
+@media(max-width:900px){.dataset-grid{grid-template-columns:1fr;}}
+.dataset-info{padding:26px;}
+.dataset-info h3{
+  font-family:'Space Grotesk',sans-serif;font-size:1.1rem;margin-bottom:14px;
+  display:flex;align-items:center;gap:10px;
+}
+.dataset-info h3 i{color:var(--accent);}
+.info-row{
+  display:flex;justify-content:space-between;padding:11px 0;
+  border-bottom:1px dashed rgba(255,255,255,0.07);font-size:0.9rem;
+}
+.info-row:last-child{border-bottom:none;}
+.info-row .label{color:var(--text-dim);}
+.info-row .value{color:var(--text);font-weight:500;}
+
+.crisp-table-wrap{overflow-x:auto;border-radius:16px;border:1px solid var(--card-border);background:rgba(10,13,31,0.4);margin-top:22px;}
+table.data-table{width:100%;border-collapse:collapse;font-size:0.84rem;}
+table.data-table th{
+  background:rgba(108,92,231,0.15);padding:13px;text-align:left;
+  font-weight:600;color:var(--primary-2);border-bottom:1px solid var(--card-border);white-space:nowrap;
+}
+table.data-table td{padding:11px 13px;border-bottom:1px solid rgba(255,255,255,0.04);color:var(--text-dim);}
+table.data-table tr:hover td{background:rgba(108,92,231,0.06);color:var(--text);}
+table.data-table code{
+  background:rgba(34,211,238,0.1);color:var(--accent);
+  padding:2px 7px;border-radius:6px;font-family:'Space Grotesk',monospace;font-size:0.8rem;
+}
+
+.pipeline{display:flex;align-items:stretch;gap:14px;margin-top:26px;overflow-x:auto;padding:18px 4px;}
+.pipe-step{flex:1;min-width:160px;padding:22px 14px;text-align:center;position:relative;}
+.pipe-step .step-num{
+  position:absolute;top:-12px;left:50%;transform:translateX(-50%);
+  width:28px;height:28px;background:linear-gradient(135deg,#6c5ce7,#22d3ee);
+  border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-weight:700;font-size:0.82rem;color:white;
+}
+.pipe-step i{
+  font-size:1.8rem;
+  background:linear-gradient(135deg,#8e7bff,#22d3ee);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  margin:8px 0 10px;display:block;
+}
+.pipe-step h4{font-family:'Space Grotesk',sans-serif;margin-bottom:6px;font-size:0.95rem;}
+.pipe-step p{color:var(--text-dim);font-size:0.76rem;}
+.pipe-arrow{display:flex;align-items:center;justify-content:center;color:var(--primary-2);font-size:1.3rem;}
+@media(max-width:900px){.pipeline{flex-direction:column;}.pipe-arrow{transform:rotate(90deg);}}
+
+.models-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-top:24px;}
+.model-card-x{padding:24px;position:relative;overflow:hidden;}
+.model-card-x::before{
+  content:"";position:absolute;top:0;left:0;width:100%;height:3px;
+  background:linear-gradient(90deg, transparent, var(--primary-2), transparent);opacity:0.5;
+}
+.model-card-x.winner::before{
+  background:linear-gradient(90deg, transparent, var(--green), transparent);opacity:1;height:4px;
+}
+.model-card-x.winner{border-color:rgba(16,185,129,0.35);box-shadow:0 0 24px rgba(16,185,129,0.1);}
+.model-card-x .icon-wrap{display:flex;align-items:center;gap:14px;margin-bottom:14px;}
+.model-icon{
+  width:44px;height:44px;border-radius:12px;
+  background:linear-gradient(135deg, rgba(108,92,231,0.4), rgba(34,211,238,0.2));
+  display:flex;align-items:center;justify-content:center;font-size:1.1rem;color:white;
+}
+.model-card-x h3{font-family:'Space Grotesk',sans-serif;font-size:1.05rem;}
+.model-tag{font-size:0.68rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;}
+.model-card-x .config{
+  font-size:0.78rem;color:var(--text-dim);background:rgba(255,255,255,0.03);
+  padding:9px 11px;border-radius:9px;margin-bottom:12px;
+  border:1px solid var(--card-border);
+}
+.model-card-x .config strong{color:var(--text);}
+.model-accuracy{
+  font-family:'Space Grotesk',sans-serif;font-size:2.1rem;font-weight:700;
+  background:linear-gradient(135deg,#8e7bff,#22d3ee);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  margin-bottom:2px;
+}
+.model-accuracy.win{
+  background:linear-gradient(135deg, #10b981, #22d3ee);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+}
+.model-card-x .acc-label{font-size:0.72rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:10px;display:block;}
+.metrics-mini{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px;}
+.metrics-mini div{
+  background:rgba(255,255,255,0.02);border-radius:8px;padding:6px 9px;
+  font-size:0.75rem;color:var(--text-dim);
+}
+.metrics-mini div strong{color:var(--text);font-family:'Space Grotesk',sans-serif;}
+.model-badge{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:4px 11px;border-radius:50px;font-size:0.7rem;font-weight:600;
+  text-transform:uppercase;letter-spacing:1px;margin-top:10px;
+}
+.model-badge.win{background:rgba(16,185,129,0.15);color:var(--green);border:1px solid rgba(16,185,129,0.3);}
+.model-badge.mid{background:rgba(108,92,231,0.15);color:var(--primary-2);border:1px solid rgba(108,92,231,0.3);}
+.model-badge.lo{background:rgba(239,68,68,0.12);color:var(--red);border:1px solid rgba(239,68,68,0.25);}
+.model-badge.base{background:rgba(160,160,160,0.12);color:var(--text-dim);border:1px solid rgba(255,255,255,0.1);}
+
+.decision-box{
+  margin-top:26px;padding:26px;border-radius:18px;
+  background:linear-gradient(135deg, rgba(16,185,129,0.08), rgba(34,211,238,0.08));
+  border:1px solid rgba(16,185,129,0.3);
+  display:flex;gap:16px;align-items:flex-start;
+}
+.decision-box .ic{
+  width:50px;height:50px;border-radius:14px;
+  background:linear-gradient(135deg, var(--green), var(--accent));
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.3rem;color:white;flex-shrink:0;
+}
+.decision-box h3{font-family:'Space Grotesk',sans-serif;font-size:1.1rem;margin-bottom:6px;}
+.decision-box p{color:var(--text-dim);font-size:0.92rem;}
+
+.chart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px;margin-top:24px;}
+.chart-card{padding:22px;}
+.chart-card h4{font-family:'Space Grotesk',sans-serif;font-size:0.98rem;margin-bottom:14px;display:flex;align-items:center;gap:10px;}
+.chart-card h4 i{color:var(--accent);}
+.chart-box{position:relative;height:300px;}
+
+.confusion-2{
+  display:grid;grid-template-columns:90px repeat(2, 1fr);gap:6px;margin-top:16px;
+}
+.confusion-2 .ch{
+  color:var(--text-dim);font-size:0.72rem;text-transform:uppercase;letter-spacing:1px;
+  display:flex;align-items:center;justify-content:center;padding:6px;font-weight:600;
+}
+.confusion-2 .cv{
+  color:var(--text-dim);font-size:0.72rem;text-transform:uppercase;letter-spacing:1px;
+  display:flex;align-items:center;justify-content:flex-end;padding-right:8px;font-weight:600;
+}
+.confusion-2 .cell{
+  padding:18px 8px;text-align:center;border-radius:8px;
+  font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:0.92rem;
+}
+.confusion-2 .cell.tp{background:rgba(16,185,129,0.18);color:var(--green);border:1px solid rgba(16,185,129,0.3);}
+.confusion-2 .cell.fp{background:rgba(239,68,68,0.1);color:var(--red);border:1px solid rgba(239,68,68,0.15);}
+.confusion-2 .cell.fn{background:rgba(245,158,11,0.1);color:var(--yellow);border:1px solid rgba(245,158,11,0.18);}
+
+.alert-box{
+  margin-top:18px;padding:16px 18px;border-radius:12px;
+  background:rgba(239,68,68,0.06);border-left:3px solid var(--red);
+  color:#ffd0d0;font-size:0.88rem;line-height:1.6;
+}
+.alert-box i{color:var(--red);margin-right:8px;}
+
+.stake-grid{display:grid;grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));gap:16px;margin-top:22px;}
+.stake-card{padding:22px;display:flex;gap:14px;align-items:flex-start;}
+.stake-icon{
+  width:44px;height:44px;border-radius:12px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.05rem;color:#fff;
+}
+.stake-card.s1 .stake-icon{background:linear-gradient(135deg,#6c5ce7,#a855f7);}
+.stake-card.s2 .stake-icon{background:linear-gradient(135deg,#22d3ee,#10b981);}
+.stake-card.s3 .stake-icon{background:linear-gradient(135deg,#f59e0b,#ef4444);}
+.stake-card.s4 .stake-icon{background:linear-gradient(135deg,#ec4899,#a855f7);}
+.stake-card.s5 .stake-icon{background:linear-gradient(135deg,#10b981,#22d3ee);}
+.stake-card h4{font-family:'Space Grotesk',sans-serif;font-size:0.98rem;margin-bottom:4px;}
+.stake-card p{color:var(--text-dim);font-size:0.82rem;}
+
+.imp-list{margin-top:24px;}
+.imp-row{
+  display:grid;grid-template-columns:40px 1fr 100px 60px;gap:12px;align-items:center;
+  padding:11px 16px;border-radius:12px;
+  background:rgba(10,13,31,0.4);border:1px solid var(--card-border);margin-bottom:8px;
+}
+.imp-row .rk{
+  font-family:'Space Grotesk',sans-serif;font-weight:700;color:var(--accent);font-size:0.95rem;
+}
+.imp-row .var{font-family:'Space Grotesk',monospace;font-size:0.85rem;color:var(--text);}
+.imp-row .barwrap{height:8px;background:rgba(255,255,255,0.05);border-radius:999px;overflow:hidden;}
+.imp-row .barwrap span{display:block;height:100%;background:linear-gradient(90deg,#6c5ce7,#22d3ee);border-radius:999px;}
+.imp-row .val{color:var(--text);font-weight:600;text-align:right;font-family:'Space Grotesk',sans-serif;font-size:0.85rem;}
+@media(max-width:600px){.imp-row{grid-template-columns:30px 1fr 60px;}.imp-row .barwrap{display:none;}}
+
+.deploy-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:24px;}
+.deploy-card-mini{padding:22px;text-align:center;}
+.deploy-card-mini .di{
+  width:54px;height:54px;border-radius:14px;margin:0 auto 12px;
+  background:linear-gradient(135deg, rgba(108,92,231,0.3), rgba(34,211,238,0.2));
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.3rem;color:var(--accent);
+}
+.deploy-card-mini h4{font-family:'Space Grotesk',sans-serif;font-size:0.95rem;margin-bottom:6px;}
+.deploy-card-mini p{color:var(--text-dim);font-size:0.82rem;}
+
+.concl-card{padding:32px;}
+.concl-card h3{
+  font-family:'Space Grotesk',sans-serif;font-size:1.25rem;margin-bottom:14px;
+  display:flex;align-items:center;gap:10px;
+}
+.concl-card h3 i{color:var(--accent);}
+.concl-card p{color:var(--text-dim);font-size:0.94rem;margin-bottom:14px;}
+.quote{
+  border-left:3px solid var(--primary-2);
+  padding:14px 18px;background:rgba(108,92,231,0.05);
+  border-radius:0 12px 12px 0;color:var(--text);font-size:0.95rem;font-style:italic;
+}
+
+/* Equipo */
+.team-section{text-align:center;}
+.team-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px;margin-top:30px;
+}
+.team-card{padding:22px;text-align:center;}
+.avatar{
+  width:78px;height:78px;border-radius:50%;
+  background:linear-gradient(135deg,#6c5ce7,#22d3ee);
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.5rem;
+  margin:0 auto 12px;color:white;
+  box-shadow:0 10px 30px rgba(108,92,231,0.3);
+}
+.team-card:nth-child(2n) .avatar{background:linear-gradient(135deg,#22d3ee,#a855f7);}
+.team-card:nth-child(3n) .avatar{background:linear-gradient(135deg,#ec4899,#6c5ce7);}
+.team-card:nth-child(4n) .avatar{background:linear-gradient(135deg,#10b981,#22d3ee);}
+.team-card h4{font-family:'Space Grotesk',sans-serif;font-size:0.98rem;}
+.team-card p{color:var(--text-dim);font-size:0.8rem;}
+.meta-info{
+  display:flex;justify-content:center;gap:30px;flex-wrap:wrap;margin:46px auto 0;max-width:900px;
+}
+.meta-info div{text-align:center;}
+.meta-info i{font-size:1.4rem;color:var(--accent);margin-bottom:6px;display:block;}
+.meta-info .ttl{color:var(--text-dim);font-size:0.78rem;text-transform:uppercase;letter-spacing:1px;}
+.meta-info .val{font-family:'Space Grotesk',sans-serif;font-weight:600;margin-top:2px;}
+
+footer{
+  padding:30px;text-align:center;color:var(--text-dim);font-size:0.84rem;
+  border-top:1px solid var(--card-border);margin-top:50px;
+}
+
+::-webkit-scrollbar{width:10px;height:10px;}
+::-webkit-scrollbar-track{background:#0a0d1f;}
+::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#6c5ce7,#22d3ee);border-radius:10px;}
+
+@media(max-width:768px){
+  .sidebar{display:none;}
+  .topbar{padding:12px 20px;}
+  .topbar-nav{display:none;}
+  section.expl{padding:60px 5vw;}
+  .deploy-hero{padding:120px 5vw 40px;}
+  .panel-section{padding:0 5vw 40px;}
+  .actions{flex-direction:column;}
+}
+</style>
+</head>
+<body>
+
+<!-- Fondos -->
+<div class="bg-canvas"></div>
+<div class="bg-grid"></div>
+<div class="particles" id="particles"></div>
+
+<!-- Sidebar -->
+<nav class="sidebar">
+  <a href="#deploy-hero" class="active"><i class="fas fa-microchip"></i><span class="tip">Sistema experto</span></a>
+  <a href="#negocio"><i class="fas fa-briefcase-medical"></i><span class="tip">Negocio</span></a>
+  <a href="#datos"><i class="fas fa-database"></i><span class="tip">Datos</span></a>
+  <a href="#prepro"><i class="fas fa-broom"></i><span class="tip">Preparación</span></a>
+  <a href="#modelos"><i class="fas fa-brain"></i><span class="tip">Modelado</span></a>
+  <a href="#eval"><i class="fas fa-chart-line"></i><span class="tip">Evaluación</span></a>
+  <a href="#deploy-info"><i class="fas fa-rocket"></i><span class="tip">Despliegue</span></a>
+  <a href="#concl"><i class="fas fa-flag-checkered"></i><span class="tip">Conclusión</span></a>
+  <a href="#team"><i class="fas fa-users"></i><span class="tip">Equipo</span></a>
+</nav>
+
+<!-- Topbar -->
+<header class="topbar">
+  <div class="logo">
+    <span>Grupo <b style="color:var(--accent);font-weight:400">6</b></span>
+  </div>
+  <nav class="topbar-nav">
+    <a href="#deploy-hero">Sistema experto</a>
+    <a href="#negocio">Negocio</a>
+    <a href="#datos">Datos</a>
+    <a href="#modelos">Modelado</a>
+    <a href="#eval">Evaluación</a>
+    <a href="#team">Equipo</a>
+  </nav>
+</header>
+
+<!-- HERO DESPLIEGUE -->
+<section id="deploy-hero" class="deploy-hero">
+  <div class="deploy-hero-content">
+    <div data-aos="fade-up">
+      <div class="deploy-badge">
+        <i class="fas fa-traffic-light"></i>
+        Sistema experto · Fase 6 del proyecto
+      </div>
+      <h1>
+        <span class="gradient-text">Priorización inteligente</span><br>
+        de depósitos hospitalarios
+      </h1>
+      <p class="lead">
+        Herramienta de apoyo para identificar depósitos con mayor impacto financiero y orientar la revisión
+        administrativa mediante un esquema simple de prioridad.
+      </p>
+    </div>
+
+    <div class="model-card-hero" data-aos="fade-up" data-aos-delay="100">
+      <div class="ttl">Modelo seleccionado</div>
+      <div class="name">Extra Trees</div>
+      <div class="ttl">Criterio operativo</div>
+      <div class="crit-val">Detección de montos altos</div>
+    </div>
+  </div>
+</section>
+
+<!-- PANEL DE CLASIFICACIÓN -->
+<section class="panel-section" id="panel">
+  <div class="panel-layout">
+
+    <div class="panel" data-aos="fade-up">
+      <div class="panel-header">
+        <h2><i class="fas fa-sliders" style="color:var(--accent);margin-right:8px"></i>Clasificación de prioridad</h2>
+        <p>Seleccioná los datos del depósito para estimar su nivel de prioridad administrativa.</p>
+      </div>
+
+      <div class="panel-body">
+        <div class="form-grid">
+          <div class="field">
+            <label for="provincia">Provincia</label>
+            <select id="provincia" onchange="actualizarHospitalesPorProvincia();">
+              <option value="buenos_aires">Buenos Aires</option>
+              <option value="caba">CABA</option>
+              <option value="cordoba" selected>Córdoba</option>
+              <option value="santa_fe">Santa Fe</option>
+              <option value="mendoza">Mendoza</option>
+              <option value="tucuman">Tucumán</option>
+              <option value="rio_negro">Río Negro</option>
+              <option value="neuquen">Neuquén</option>
+              <option value="chubut">Chubut</option>
+              <option value="tierra_del_fuego">Tierra del Fuego</option>
+            </select>
+            <span class="helper">Jurisdicción correspondiente al establecimiento.</span>
+          </div>
+
+          <div class="field">
+            <label for="hospital">Hospital</label>
+            <select id="hospital" onchange="actualizarIndicadores();"></select>
+            <span class="helper">Institución asociada al depósito registrado.</span>
+          </div>
+
+          <div class="field">
+            <label for="mes">Mes del depósito</label>
+            <select id="mes" onchange="actualizarIndicadores();">
+              <option value="1">Enero</option>
+              <option value="2">Febrero</option>
+              <option value="3">Marzo</option>
+              <option value="4">Abril</option>
+              <option value="5">Mayo</option>
+              <option value="6">Junio</option>
+              <option value="7">Julio</option>
+              <option value="8">Agosto</option>
+              <option value="9">Septiembre</option>
+              <option value="10">Octubre</option>
+              <option value="11">Noviembre</option>
+              <option value="12">Diciembre</option>
+            </select>
+            <span class="helper">Período mensual de registro.</span>
+          </div>
+
+          <div class="field">
+            <label for="dia">Día de la semana</label>
+            <select id="dia" onchange="actualizarIndicadores();">
+              <option value="0">Lunes</option>
+              <option value="1">Martes</option>
+              <option value="2">Miércoles</option>
+              <option value="3">Jueves</option>
+              <option value="4">Viernes</option>
+              <option value="5">Sábado</option>
+              <option value="6">Domingo</option>
+            </select>
+            <span class="helper">Día operativo asociado al depósito.</span>
+          </div>
+        </div>
+
+        <div class="info-box">
+          <h3><i class="fas fa-circle-info"></i> Indicadores de referencia</h3>
+          <div class="internal-grid">
+            <div class="internal-item">
+              <span>Perfil institucional</span>
+              <strong id="tipoHospital">-</strong>
+            </div>
+            <div class="internal-item">
+              <span>Volumen histórico</span>
+              <strong id="freqHospital">-</strong>
+            </div>
+            <div class="internal-item">
+              <span>Ranking relativo</span>
+              <strong id="rankingHospital">-</strong>
+            </div>
+            <div class="internal-item">
+              <span>Promedio hospital</span>
+              <strong id="mediaHospital">-</strong>
+            </div>
+            <div class="internal-item">
+              <span>Mediana hospital</span>
+              <strong id="medianaHospital">-</strong>
+            </div>
+            <div class="internal-item">
+              <span>Promedio provincial</span>
+              <strong id="mediaProvincia">-</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="btn btn-primary" onclick="calcularPrioridad()"><i class="fas fa-bolt"></i> Calcular prioridad</button>
+          <button class="btn btn-secondary" onclick="limpiar()"><i class="fas fa-rotate-left"></i> Restablecer</button>
+        </div>
+
+        <div id="resultado" class="result">
+          <div class="result-top">
+            <div id="icono" class="signal">🟢</div>
+            <div>
+              <h3 id="tituloResultado">Prioridad estándar</h3>
+              <p id="descripcionResultado">El depósito puede continuar con el circuito administrativo habitual.</p>
+            </div>
+          </div>
+
+          <div class="probability-box">
+            <div class="probability-row">
+              <span>Probabilidad estimada de monto Alto</span>
+              <span id="probabilidadTexto" class="probability-value">0%</span>
+            </div>
+            <div class="bar">
+              <div id="barraProbabilidad" class="bar-fill"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <aside class="side-panel">
+      <div class="panel" data-aos="fade-left">
+        <div class="panel-header">
+          <h2><i class="fas fa-chart-simple" style="color:var(--accent);margin-right:8px"></i>Desempeño del modelo</h2>
+          <p>Métricas obtenidas durante la evaluación del modelo seleccionado.</p>
+        </div>
+        <div class="panel-body">
+          <div class="metric-grid">
+            <div class="metric">
+              <span>Accuracy</span>
+              <strong>69.26%</strong>
+            </div>
+            <div class="metric">
+              <span>F1 Macro</span>
+              <strong>67.66%</strong>
+            </div>
+            <div class="metric">
+              <span>Recall Alto</span>
+              <strong>70.58%</strong>
+            </div>
+            <div class="metric">
+              <span>F1 Alto</span>
+              <strong>60.48%</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" data-aos="fade-left" data-aos-delay="80">
+        <div class="panel-header">
+          <h2><i class="fas fa-calendar" style="color:var(--accent);margin-right:8px"></i>Depósitos por mes</h2>
+          <p>Distribución temporal observada en el dataset 2018.</p>
+        </div>
+        <div class="panel-body">
+          <div class="mini-chart">
+            <div class="chart-bars">
+              <div class="bar-item"><div class="bar-value" style="height:18%"></div><span>2</span></div>
+              <div class="bar-item"><div class="bar-value" style="height:49%"></div><span>3</span></div>
+              <div class="bar-item"><div class="bar-value" style="height:63%"></div><span>4</span></div>
+              <div class="bar-item"><div class="bar-value highlight" style="height:100%"></div><span>5</span></div>
+              <div class="bar-item"><div class="bar-value" style="height:30%"></div><span>6</span></div>
+              <div class="bar-item"><div class="bar-value low" style="height:2%"></div><span>7</span></div>
+              <div class="bar-item"><div class="bar-value" style="height:67%"></div><span>8</span></div>
+              <div class="bar-item"><div class="bar-value" style="height:20%"></div><span>9</span></div>
+              <div class="bar-item"><div class="bar-value" style="height:33%"></div><span>10</span></div>
+              <div class="bar-item"><div class="bar-value" style="height:28%"></div><span>11</span></div>
+              <div class="bar-item"><div class="bar-value low" style="height:2%"></div><span>12</span></div>
+            </div>
+            <div class="chart-caption">
+              <strong>Mes con mayor volumen:</strong> mayo<br>
+              <span>Referencia temporal del comportamiento histórico observado en el dataset.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" data-aos="fade-left" data-aos-delay="160">
+        <div class="panel-header">
+          <h2><i class="fas fa-traffic-light" style="color:var(--accent);margin-right:8px"></i>Criterio del semáforo</h2>
+          <p>Reglas conceptuales tomadas del notebook (umbrales 0.40 y 0.60).</p>
+        </div>
+        <div class="panel-body">
+          <div class="legend">
+            <div class="legend-item">
+              <span class="dot red"></span>
+              <div>
+                <strong>🔴 Prioridad alta</strong>
+                <small>Probabilidad de Alto ≥ 0.60 — revisar primero por posible impacto financiero.</small>
+              </div>
+            </div>
+            <div class="legend-item">
+              <span class="dot yellow"></span>
+              <div>
+                <strong>🟡 Revisión manual</strong>
+                <small>Probabilidad entre 0.40 y 0.60 — validar el expediente antes de priorizar.</small>
+              </div>
+            </div>
+            <div class="legend-item">
+              <span class="dot green"></span>
+              <div>
+                <strong>🟢 Prioridad estándar</strong>
+                <small>Probabilidad &lt; 0.40 — continuar con el flujo administrativo habitual.</small>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="panel" style="margin-top:24px" data-aos="fade-up">
+    <div class="panel-header">
+      <h2><i class="fas fa-clipboard-list" style="color:var(--accent);margin-right:8px"></i>Registro de clasificaciones recientes</h2>
+      <p>Vista resumida de casos procesados por el sistema de priorización.</p>
+    </div>
+    <div class="panel-body table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Hospital</th>
+            <th>Provincia</th>
+            <th>Mes</th>
+            <th>Probabilidad</th>
+            <th>Prioridad</th>
+            <th>Acción sugerida</th>
+          </tr>
+        </thead>
+        <tbody id="tablaCasos">
+          <tr>
+            <td>Hospital de Pediatría Garrahan</td>
+            <td>CABA</td>
+            <td>Febrero</td>
+            <td>78%</td>
+            <td><span class="tag red">Alta</span></td>
+            <td>Priorizar revisión</td>
+          </tr>
+          <tr>
+            <td>Hospital Córdoba</td>
+            <td>Córdoba</td>
+            <td>Marzo</td>
+            <td>54%</td>
+            <td><span class="tag yellow">Manual</span></td>
+            <td>Validar expediente</td>
+          </tr>
+          <tr>
+            <td>Hospital Regional Río Grande</td>
+            <td>Tierra del Fuego</td>
+            <td>Julio</td>
+            <td>35%</td>
+            <td><span class="tag green">Estándar</span></td>
+            <td>Flujo normal</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="footnote-deploy">
+    <strong>Prototipo académico:</strong> esta interfaz reproduce la propuesta de despliegue del notebook CRISP-DM.
+    La estimación es una <em>simulación basada en las reglas observadas</em> en el modelo Extra Trees entrenado en Python; no
+    reemplaza la ejecución real del modelo en producción.
+  </div>
+</section>
+
+
+<!-- ===== SEPARADOR ENTRE SISTEMA EXPERTO Y DOCUMENTACIÓN ===== -->
+<div class="docs-divider" data-aos="fade-up">
+  <span class="docs-chip"><i class="fas fa-book-open"></i> Documentación del trabajo</span>
+  <p class="docs-hint">Información de soporte sobre el proceso CRISP-DM, los modelos comparados y las métricas obtenidas.</p>
+</div>
+
+<!-- ===== EXPLICACIÓN DEL TRABAJO ===== -->
+<div class="docs-wrap">
+
+<!-- 1. NEGOCIO -->
+<section id="negocio" class="expl">
+  <div data-aos="fade-up">
+    <span class="section-tag"><i class="fas fa-briefcase-medical"></i> Fase 1 · Comprensión del negocio</span>
+    <h2 class="section-title"><span class="gradient-text">Problema</span> y objetivos</h2>
+    <p class="section-subtitle">
+      Los hospitales públicos de gestión descentralizada reciben depósitos asociados a facturación y reintegros por
+      prestaciones brindadas. No todos los depósitos tienen el mismo impacto administrativo o financiero: algunos montos
+      elevados requieren mayor seguimiento, revisión o priorización por parte de áreas de gestión, auditoría o finanzas.
+    </p>
+  </div>
+
+  <div class="feature-grid">
+    <div class="feature-card glass" data-aos="fade-up">
+      <div class="feature-icon" style="background:linear-gradient(135deg,rgba(239,68,68,0.3),rgba(245,158,11,0.2));color:var(--red);">
+        <i class="fas fa-triangle-exclamation"></i>
+      </div>
+      <h3>Problema de negocio</h3>
+      <p>Identificar anticipadamente depósitos de monto <strong>Alto</strong> para ordenar la revisión y enfocar recursos administrativos en los casos de mayor impacto.</p>
+    </div>
+    <div class="feature-card glass" data-aos="fade-up" data-aos-delay="80">
+      <div class="feature-icon" style="background:linear-gradient(135deg,rgba(34,211,238,0.3),rgba(108,92,231,0.2));color:var(--accent);">
+        <i class="fas fa-bullseye"></i>
+      </div>
+      <h3>Objetivo general</h3>
+      <p>Construir un modelo predictivo de clasificación supervisada que identifique si un depósito corresponde a un monto <strong>Alto</strong> o <strong>No Alto</strong>.</p>
+    </div>
+    <div class="feature-card glass" data-aos="fade-up" data-aos-delay="160">
+      <div class="feature-icon" style="background:linear-gradient(135deg,rgba(16,185,129,0.3),rgba(34,211,238,0.2));color:var(--green);">
+        <i class="fas fa-list-check"></i>
+      </div>
+      <h3>Criterio de éxito</h3>
+      <p>Superar al modelo baseline (clase mayoritaria) y mejorar especialmente la detección de depósitos altos. Métrica principal: <strong>F1 Macro</strong> y <strong>Recall Alto</strong>.</p>
+    </div>
+    <div class="feature-card glass" data-aos="fade-up" data-aos-delay="240">
+      <div class="feature-icon" style="background:linear-gradient(135deg,rgba(168,85,247,0.3),rgba(236,72,153,0.2));color:var(--accent-2);">
+        <i class="fas fa-hand-holding-heart"></i>
+      </div>
+      <h3>Alcance</h3>
+      <p>El sistema es una <strong>herramienta de apoyo</strong>. No reemplaza el criterio profesional de las áreas de gestión, auditoría o finanzas.</p>
+    </div>
+  </div>
+
+  <div data-aos="fade-up" style="margin-top:50px;">
+    <h3 style="font-family:'Space Grotesk',sans-serif;font-size:1.25rem;margin-bottom:6px;">
+      <i class="fas fa-users" style="color:var(--accent)"></i> Stakeholders del sistema
+    </h3>
+    <p style="color:var(--text-dim);font-size:0.92rem;margin-bottom:18px">Actores involucrados en el flujo de información y decisiones según el notebook.</p>
+    <div class="stake-grid">
+      <div class="stake-card glass s1" data-aos="zoom-in">
+        <div class="stake-icon"><i class="fas fa-landmark"></i></div>
+        <div><h4>Ministerio de Salud</h4><p>Define políticas de financiamiento y monitorea la distribución de depósitos.</p></div>
+      </div>
+      <div class="stake-card glass s2" data-aos="zoom-in" data-aos-delay="60">
+        <div class="stake-icon"><i class="fas fa-user-doctor"></i></div>
+        <div><h4>Hospitales públicos</h4><p>Receptores de los fondos. Identifican depósitos relevantes para su gestión.</p></div>
+      </div>
+      <div class="stake-card glass s3" data-aos="zoom-in" data-aos-delay="120">
+        <div class="stake-icon"><i class="fas fa-magnifying-glass-dollar"></i></div>
+        <div><h4>Áreas de auditoría</h4><p>Revisan expedientes y priorizan los de mayor impacto operativo.</p></div>
+      </div>
+      <div class="stake-card glass s4" data-aos="zoom-in" data-aos-delay="180">
+        <div class="stake-icon"><i class="fas fa-coins"></i></div>
+        <div><h4>Áreas financieras</h4><p>Gestionan flujo de fondos y detectan montos altos para seguimiento.</p></div>
+      </div>
+      <div class="stake-card glass s5" data-aos="zoom-in" data-aos-delay="240">
+        <div class="stake-icon"><i class="fas fa-laptop-code"></i></div>
+        <div><h4>Equipo de ciencia de datos</h4><p>Desarrolla y mantiene la solución analítica confiable y explicable.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2. DATOS -->
+<section id="datos" class="expl">
+  <div data-aos="fade-up">
+    <span class="section-tag"><i class="fas fa-database"></i> Fase 2 · Comprensión de los datos</span>
+    <h2 class="section-title"><span class="gradient-text">Conociendo</span> el dataset</h2>
+    <p class="section-subtitle">
+      Registros de facturación de hospitales públicos de gestión descentralizada. Cada fila representa un depósito
+      individual con fecha, número de expediente, importe aprobado, hospital, código REFES, provincia e identificador
+      de provincia.
+    </p>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi glass" data-aos="zoom-in">
+      <i class="fas fa-columns"></i>
+      <div class="v">7</div>
+      <div class="l">Columnas del dataset original</div>
+    </div>
+    <div class="kpi glass" data-aos="zoom-in" data-aos-delay="80">
+      <i class="fas fa-calendar"></i>
+      <div class="v">2018</div>
+      <div class="l">Período</div>
+    </div>
+    <div class="kpi glass" data-aos="zoom-in" data-aos-delay="160">
+      <i class="fas fa-clipboard-question"></i>
+      <div class="v">995</div>
+      <div class="l">Registros en test</div>
+    </div>
+    <div class="kpi glass" data-aos="zoom-in" data-aos-delay="240">
+      <i class="fas fa-circle-check"></i>
+      <div class="v">663</div>
+      <div class="l">Test: No Alto</div>
+    </div>
+    <div class="kpi glass" data-aos="zoom-in" data-aos-delay="320">
+      <i class="fas fa-circle-exclamation"></i>
+      <div class="v">332</div>
+      <div class="l">Test: Alto</div>
+    </div>
+    <div class="kpi glass" data-aos="zoom-in" data-aos-delay="400">
+      <i class="fas fa-flag"></i>
+      <div class="v">AR</div>
+      <div class="l">Argentina · Nacional</div>
+    </div>
+  </div>
+
+  <div class="dataset-grid">
+    <div class="dataset-info glass" data-aos="fade-right">
+      <h3><i class="fas fa-circle-info"></i> Información del dataset</h3>
+      <div class="info-row"><span class="label">Nombre</span><span class="value">Facturación de Hospitales Públicos de Gestión Descentralizada</span></div>
+      <div class="info-row"><span class="label">Origen</span><span class="value">Datos abiertos · Argentina 2018</span></div>
+      <div class="info-row"><span class="label">Formato</span><span class="value">CSV</span></div>
+      <div class="info-row"><span class="label">Granularidad</span><span class="value">Un depósito por fila</span></div>
+      <div class="info-row"><span class="label">Target final</span><span class="value">categoria_monto_binaria (Alto / No Alto)</span></div>
+      <div class="info-row"><span class="label">Tipo de problema</span><span class="value">Clasificación supervisada binaria</span></div>
+    </div>
+
+    <div class="dataset-info glass" data-aos="fade-left">
+      <h3><i class="fas fa-arrows-rotate"></i> Reformulación del problema</h3>
+      <p style="color:var(--text-dim);font-size:0.92rem;line-height:1.6;margin-bottom:14px">
+        Inicialmente se construyó una variable objetivo <strong style="color:var(--text)">multiclase</strong> (Bajo · Medio · Alto)
+        mediante terciles. La clase intermedia generaba mayor confusión porque comparte características con ambos extremos.
+      </p>
+      <p style="color:var(--text-dim);font-size:0.92rem;line-height:1.6">
+        Por eso se reformuló como una <strong style="color:var(--text)">clasificación binaria</strong>:
+        <strong style="color:var(--text)">Alto vs. No Alto</strong>. Se alinea mejor con el objetivo de negocio: detectar y
+        priorizar depósitos de mayor impacto financiero sin alterar artificialmente los datos.
+      </p>
+    </div>
+  </div>
+
+  <div data-aos="fade-up" style="margin-top:30px;">
+    <h3 style="font-family:'Space Grotesk',sans-serif;font-size:1.15rem;margin-bottom:10px;">
+      <i class="fas fa-table" style="color:var(--accent)"></i> Diccionario de variables relevantes
+    </h3>
+    <div class="crisp-table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr><th>Variable</th><th>Tipo</th><th>Descripción</th><th>Uso</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>fecha_deposito</code></td><td>Fecha</td><td>Fecha de registro del depósito</td><td>Base para variables temporales</td></tr>
+          <tr><td><code>importe_aprobado</code></td><td>Numérica continua</td><td>Monto aprobado del depósito</td><td>Base para construir la variable objetivo</td></tr>
+          <tr><td><code>log_importe</code></td><td>Numérica continua</td><td>Transformación logarítmica del importe</td><td>Análisis y estadísticas históricas</td></tr>
+          <tr><td><code>nombre_hospital</code></td><td>Categórica nominal</td><td>Hospital receptor del depósito</td><td>Feature categórica del modelo</td></tr>
+          <tr><td><code>provincia</code></td><td>Categórica nominal</td><td>Provincia del hospital</td><td>Feature categórica del modelo</td></tr>
+          <tr><td><code>mes</code></td><td>Numérica discreta</td><td>Mes del depósito</td><td>Feature temporal</td></tr>
+          <tr><td><code>dia_semana</code></td><td>Numérica discreta</td><td>Día de la semana del depósito</td><td>Feature temporal</td></tr>
+          <tr><td><code>categoria_monto_binaria</code></td><td>Categórica binaria</td><td>Alto / No Alto</td><td>Variable objetivo final</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- 3. PREPARACIÓN -->
+<section id="prepro" class="expl">
+  <div data-aos="fade-up">
+    <span class="section-tag"><i class="fas fa-broom"></i> Fase 3 · Preparación de datos</span>
+    <h2 class="section-title"><span class="gradient-text">Pipeline</span> de transformación</h2>
+    <p class="section-subtitle">
+      Del dato crudo a las variables aptas para el modelo. Se eliminaron duplicados exactos, registros con valores
+      faltantes en columnas críticas, fechas inválidas e importes no positivos. Cada paso preserva la trazabilidad de las
+      decisiones de preprocesamiento.
+    </p>
+  </div>
+
+  <div class="pipeline">
+    <div class="pipe-step glass" data-aos="fade-up">
+      <div class="step-num">1</div>
+      <i class="fas fa-database"></i>
+      <h4>Datos crudos</h4>
+      <p>Carga del CSV original de facturación HPGD.</p>
+    </div>
+    <div class="pipe-arrow"><i class="fas fa-arrow-right"></i></div>
+    <div class="pipe-step glass" data-aos="fade-up" data-aos-delay="80">
+      <div class="step-num">2</div>
+      <i class="fas fa-broom"></i>
+      <h4>Limpieza</h4>
+      <p>Duplicados, nulos, fechas e importes inválidos.</p>
+    </div>
+    <div class="pipe-arrow"><i class="fas fa-arrow-right"></i></div>
+    <div class="pipe-step glass" data-aos="fade-up" data-aos-delay="160">
+      <div class="step-num">3</div>
+      <i class="fas fa-wand-magic-sparkles"></i>
+      <h4>Variables temporales</h4>
+      <p>Año, mes, día, día de la semana, trimestre.</p>
+    </div>
+    <div class="pipe-arrow"><i class="fas fa-arrow-right"></i></div>
+    <div class="pipe-step glass" data-aos="fade-up" data-aos-delay="240">
+      <div class="step-num">4</div>
+      <i class="fas fa-layer-group"></i>
+      <h4>Variable objetivo</h4>
+      <p>categoria_monto_binaria (Alto / No Alto).</p>
+    </div>
+    <div class="pipe-arrow"><i class="fas fa-arrow-right"></i></div>
+    <div class="pipe-step glass" data-aos="fade-up" data-aos-delay="320">
+      <div class="step-num">5</div>
+      <i class="fas fa-shield-halved"></i>
+      <h4>Anti data-leakage</h4>
+      <p>Estadísticas históricas solo desde train.</p>
+    </div>
+    <div class="pipe-arrow"><i class="fas fa-arrow-right"></i></div>
+    <div class="pipe-step glass" data-aos="fade-up" data-aos-delay="400">
+      <div class="step-num">6</div>
+      <i class="fas fa-brain"></i>
+      <h4>Modelado</h4>
+      <p>Entrenamiento de 5 modelos + baseline.</p>
+    </div>
+  </div>
+
+  <div class="feature-grid" style="margin-top:50px;">
+    <div class="feature-card glass" data-aos="fade-up">
+      <div class="feature-icon"><i class="fas fa-shield-halved"></i></div>
+      <h3>Prevención de data leakage</h3>
+      <p>Las variables agregadas <code>media_hospital</code>, <code>freq_hospital</code>, <code>media_provincia</code>, <code>mediana_hospital</code> y <code>q75_hospital</code> se calculan únicamente con el conjunto de entrenamiento y luego se aplican a test.</p>
+    </div>
+    <div class="feature-card glass" data-aos="fade-up" data-aos-delay="80">
+      <div class="feature-icon"><i class="fas fa-ban"></i></div>
+      <h3>Features descartadas</h3>
+      <p>No se usan <code>importe_aprobado</code> ni <code>log_importe</code> como predictores: la variable objetivo se construye a partir del importe. <code>trimestre</code> se descarta por redundancia con <code>mes</code>.</p>
+    </div>
+    <div class="feature-card glass" data-aos="fade-up" data-aos-delay="160">
+      <div class="feature-icon"><i class="fas fa-clock"></i></div>
+      <h3>Variables temporales</h3>
+      <p>Se conservan <code>mes</code> y <code>dia_semana</code> para capturar estacionalidad. La codificación cíclica (sen/cos) refuerza la representación.</p>
+    </div>
+    <div class="feature-card glass" data-aos="fade-up" data-aos-delay="240">
+      <div class="feature-icon"><i class="fas fa-hospital"></i></div>
+      <h3>Estadísticas por hospital</h3>
+      <p>Media, mediana, mínimo, máximo, frecuencia, ranking y cuantiles del importe histórico por hospital, calculados sobre train.</p>
+    </div>
+    <div class="feature-card glass" data-aos="fade-up" data-aos-delay="320">
+      <div class="feature-icon"><i class="fas fa-globe-americas"></i></div>
+      <h3>Estadísticas por provincia</h3>
+      <p>Media y cuantiles por provincia como variables contextuales del depósito.</p>
+    </div>
+    <div class="feature-card glass" data-aos="fade-up" data-aos-delay="400">
+      <div class="feature-icon"><i class="fas fa-tags"></i></div>
+      <h3>Tipo de hospital</h3>
+      <p>Variable categórica derivada (Hospital alto · Hospital medio · Hospital bajo) según el comportamiento histórico de su importe.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 4. MODELADO -->
+<section id="modelos" class="expl">
+  <div data-aos="fade-up">
+    <span class="section-tag"><i class="fas fa-brain"></i> Fase 4 · Modelado</span>
+    <h2 class="section-title"><span class="gradient-text">Cinco modelos</span> + baseline</h2>
+    <p class="section-subtitle">
+      Se entrenaron 5 algoritmos supervisados sobre el dataset preprocesado, comparados contra un modelo baseline que
+      predice siempre la clase mayoritaria. La elección final no se basa solo en accuracy: se prioriza la detección de
+      la clase <strong style="color:var(--text)">Alto</strong> mediante F1 Macro y Recall Alto.
+    </p>
+  </div>
+
+  <div class="models-grid">
+
+    <div class="model-card-x glass" data-aos="fade-up">
+      <div class="icon-wrap">
+        <div class="model-icon" style="background:linear-gradient(135deg,#94a3b8,#475569);"><i class="fas fa-minus"></i></div>
+        <div><h3>Baseline</h3><div class="model-tag">Clase mayoritaria</div></div>
+      </div>
+      <div class="config">Predice siempre: <strong>No Alto</strong></div>
+      <span class="acc-label">Accuracy</span>
+      <div class="model-accuracy">66.63%</div>
+      <div class="metrics-mini">
+        <div>F1 Macro: <strong>39.99%</strong></div>
+        <div>Balanced: <strong>50.0%</strong></div>
+        <div>Recall Alto: <strong>0.0%</strong></div>
+        <div>F1 Alto: <strong>0.0%</strong></div>
+      </div>
+      <span class="model-badge base"><i class="fas fa-flag"></i> Referencia mínima</span>
+    </div>
+
+    <div class="model-card-x glass" data-aos="fade-up" data-aos-delay="60">
+      <div class="icon-wrap">
+        <div class="model-icon"><i class="fas fa-circle-nodes"></i></div>
+        <div><h3>KNN</h3><div class="model-tag">K-Nearest Neighbors</div></div>
+      </div>
+      <div class="config">Mejor configuración: <strong>k = 10</strong></div>
+      <span class="acc-label">Accuracy</span>
+      <div class="model-accuracy">72.76%</div>
+      <div class="metrics-mini">
+        <div>F1 Macro: <strong>69.26%</strong></div>
+        <div>Balanced: <strong>69.19%</strong></div>
+        <div>Recall Alto: <strong>58.43%</strong></div>
+        <div>F1 Alto: <strong>58.88%</strong></div>
+      </div>
+      <span class="model-badge lo"><i class="fas fa-circle-minus"></i> Recall Alto bajo</span>
+    </div>
+
+    <div class="model-card-x glass" data-aos="fade-up" data-aos-delay="120">
+      <div class="icon-wrap">
+        <div class="model-icon"><i class="fas fa-sitemap"></i></div>
+        <div><h3>Árbol de Decisión</h3><div class="model-tag">Interpretable</div></div>
+      </div>
+      <div class="config">Mejor profundidad: <strong>7</strong> · class_weight balanced</div>
+      <span class="acc-label">Accuracy</span>
+      <div class="model-accuracy">72.06%</div>
+      <div class="metrics-mini">
+        <div>F1 Macro: <strong>69.75%</strong></div>
+        <div>Balanced: <strong>70.69%</strong></div>
+        <div>Recall Alto: <strong>66.57%</strong></div>
+        <div>F1 Alto: <strong>61.39%</strong></div>
+      </div>
+      <span class="model-badge mid"><i class="fas fa-balance-scale"></i> Interpretable</span>
+    </div>
+
+    <div class="model-card-x glass" data-aos="fade-up" data-aos-delay="180">
+      <div class="icon-wrap">
+        <div class="model-icon"><i class="fas fa-tree"></i></div>
+        <div><h3>Random Forest</h3><div class="model-tag">Ensemble · 300 árboles</div></div>
+      </div>
+      <div class="config">depth=None · leaf=3 · split=10</div>
+      <span class="acc-label">Accuracy</span>
+      <div class="model-accuracy">71.46%</div>
+      <div class="metrics-mini">
+        <div>F1 Macro: <strong>69.74%</strong></div>
+        <div>Balanced: <strong>71.44%</strong></div>
+        <div>Recall Alto: <strong>71.39%</strong></div>
+        <div>F1 Alto: <strong>62.53%</strong></div>
+      </div>
+      <span class="model-badge mid"><i class="fas fa-equals"></i> Empate técnico</span>
+    </div>
+
+    <div class="model-card-x glass winner" data-aos="fade-up" data-aos-delay="240">
+      <div class="icon-wrap">
+        <div class="model-icon" style="background:linear-gradient(135deg,#10b981,#22d3ee);"><i class="fas fa-seedling"></i></div>
+        <div><h3>Extra Trees</h3><div class="model-tag" style="color:var(--green)">Modelo elegido</div></div>
+      </div>
+      <div class="config">depth=20 · leaf=3 · split=2 · 300 árboles · class_weight balanced</div>
+      <span class="acc-label">Accuracy</span>
+      <div class="model-accuracy win">71.26%</div>
+      <div class="metrics-mini">
+        <div>F1 Macro: <strong>69.88%</strong></div>
+        <div>Balanced: <strong>72.12%</strong></div>
+        <div>Recall Alto: <strong>74.70%</strong></div>
+        <div>F1 Alto: <strong>63.43%</strong></div>
+      </div>
+      <span class="model-badge win"><i class="fas fa-trophy"></i> Mejor Recall Alto</span>
+    </div>
+
+    <div class="model-card-x glass" data-aos="fade-up" data-aos-delay="300">
+      <div class="icon-wrap">
+        <div class="model-icon"><i class="fas fa-bolt"></i></div>
+        <div><h3>HistGradientBoosting</h3><div class="model-tag">Boosting tabular</div></div>
+      </div>
+      <div class="config">lr=0.03 · iter=100 · leaves=63</div>
+      <span class="acc-label">Accuracy</span>
+      <div class="model-accuracy">74.97%</div>
+      <div class="metrics-mini">
+        <div>F1 Macro: <strong>69.55%</strong></div>
+        <div>Balanced: <strong>68.52%</strong></div>
+        <div>Recall Alto: <strong>49.10%</strong></div>
+        <div>F1 Alto: <strong>56.70%</strong></div>
+      </div>
+      <span class="model-badge lo"><i class="fas fa-eye-slash"></i> Pierde clase Alto</span>
+    </div>
+
+  </div>
+
+  <div class="decision-box" data-aos="fade-up">
+    <div class="ic"><i class="fas fa-lightbulb"></i></div>
+    <div>
+      <h3>Decisión: Extra Trees</h3>
+      <p>
+        Aunque <strong style="color:var(--text)">HistGradientBoosting</strong> obtuvo el mayor accuracy (74.97%), su Recall
+        en la clase Alto baja a 49.10%, por lo que omite la mitad de los depósitos altos reales.
+        <strong style="color:var(--text)">Extra Trees</strong> ofrece el mejor equilibrio entre métricas generales
+        (F1 Macro 69.88%, Balanced Accuracy 72.12%) y, sobre todo, el mayor <strong style="color:var(--text)">Recall Alto</strong> (74.70%),
+        que es la métrica crítica para no omitir depósitos relevantes.
+      </p>
+    </div>
+  </div>
+
+  <div class="chart-grid" style="margin-top:30px;">
+    <div class="chart-card glass" data-aos="fade-up">
+      <h4><i class="fas fa-chart-column"></i> Comparativa de accuracy y F1 Macro</h4>
+      <div class="chart-box"><canvas id="chartModels"></canvas></div>
+    </div>
+    <div class="chart-card glass" data-aos="fade-up" data-aos-delay="80">
+      <h4><i class="fas fa-bullseye"></i> Recall y F1 sobre la clase Alto</h4>
+      <div class="chart-box"><canvas id="chartRecallAlto"></canvas></div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. EVALUACIÓN -->
+<section id="eval" class="expl">
+  <div data-aos="fade-up">
+    <span class="section-tag"><i class="fas fa-chart-line"></i> Fase 5 · Evaluación</span>
+    <h2 class="section-title"><span class="gradient-text">Métricas</span> e interpretación</h2>
+    <p class="section-subtitle">
+      Evaluar solo por accuracy es engañoso: la clase <strong style="color:var(--text)">No Alto</strong> representa
+      aproximadamente dos tercios de los registros. Un modelo que prediga siempre la clase mayoritaria obtiene 66.63% de
+      accuracy sin detectar ningún depósito alto. Por eso analizamos métricas específicas para la clase Alto.
+    </p>
+  </div>
+
+  <div class="chart-grid">
+    <div class="chart-card glass" data-aos="fade-up">
+      <h4><i class="fas fa-table-cells-large"></i> Matriz de confusión · Extra Trees</h4>
+      <p style="color:var(--text-dim);font-size:0.85rem;margin-bottom:12px">
+        Cálculo aproximado a partir de support=332 (Alto), recall=0.747 → ~248 VP; support=663 (No Alto), recall=0.70 → ~464 TN.
+      </p>
+      <div class="confusion-2">
+        <div class="ch"></div>
+        <div class="ch">Pred. No Alto</div>
+        <div class="ch">Pred. Alto</div>
+        <div class="cv">Real No Alto</div>
+        <div class="cell tp">~464 (TN)</div>
+        <div class="cell fp">~199 (FP)</div>
+        <div class="cv">Real Alto</div>
+        <div class="cell fn">~84 (FN)</div>
+        <div class="cell tp">~248 (VP)</div>
+      </div>
+      <p style="text-align:center;color:var(--text-dim);font-size:0.78rem;margin-top:12px">
+        TN = verdadero negativo · VP = verdadero positivo · FP = falso positivo · FN = falso negativo
+      </p>
+    </div>
+
+    <div class="chart-card glass" data-aos="fade-up" data-aos-delay="100">
+      <h4><i class="fas fa-scale-balanced"></i> Importancia de los errores</h4>
+      <p style="color:var(--text-dim);font-size:0.92rem;line-height:1.65">
+        Un <strong style="color:var(--red)">falso negativo</strong> (depósito Alto clasificado como No Alto) es el error
+        más crítico para la gestión: un depósito elevado podría no recibir prioridad. Por eso se busca maximizar el
+        <strong style="color:var(--text)">Recall Alto</strong>.
+      </p>
+      <p style="color:var(--text-dim);font-size:0.92rem;line-height:1.65;margin-top:10px">
+        Un <strong style="color:var(--yellow)">falso positivo</strong> (depósito No Alto clasificado como Alto) genera
+        trabajo administrativo adicional, pero su impacto operativo es menor. Se controla con <strong style="color:var(--text)">Precision</strong>.
+      </p>
+      <div class="alert-box">
+        <i class="fas fa-triangle-exclamation"></i>
+        <strong>Atención:</strong> un falso negativo en la clase <strong>Alto</strong> es especialmente grave: significa dejar sin prioridad administrativa un depósito importante, lo que retrasa controles y auditorías relevantes.
+      </div>
+    </div>
+  </div>
+
+  <div data-aos="fade-up" style="margin-top:40px;">
+    <h3 style="font-family:'Space Grotesk',sans-serif;font-size:1.2rem;margin-bottom:10px;">
+      <i class="fas fa-ranking-star" style="color:var(--accent)"></i> Importancia de variables · Extra Trees
+    </h3>
+    <p style="color:var(--text-dim);font-size:0.92rem;margin-bottom:14px;max-width:760px">
+      Top variables que más aportan al clasificador, según <code>feature_importances_</code>. Las estadísticas
+      históricas del hospital dominan, seguidas del tipo de hospital y el ranking de media.
+    </p>
+    <div class="imp-list">
+      <div class="imp-row"><span class="rk">1</span><span class="var">tipo_hospital_monto_Hospital bajo</span><span class="barwrap"><span style="width:100%"></span></span><span class="val">0.11</span></div>
+      <div class="imp-row"><span class="rk">2</span><span class="var">tipo_hospital_monto_Hospital alto</span><span class="barwrap"><span style="width:100%"></span></span><span class="val">0.11</span></div>
+      <div class="imp-row"><span class="rk">3</span><span class="var">ranking_media_hospital</span><span class="barwrap"><span style="width:100%"></span></span><span class="val">0.11</span></div>
+      <div class="imp-row"><span class="rk">4</span><span class="var">mediana_hospital</span><span class="barwrap"><span style="width:72%"></span></span><span class="val">0.08</span></div>
+      <div class="imp-row"><span class="rk">5</span><span class="var">media_hospital</span><span class="barwrap"><span style="width:64%"></span></span><span class="val">0.07</span></div>
+      <div class="imp-row"><span class="rk">6</span><span class="var">q75_hospital</span><span class="barwrap"><span style="width:64%"></span></span><span class="val">0.07</span></div>
+      <div class="imp-row"><span class="rk">7</span><span class="var">q25_hospital</span><span class="barwrap"><span style="width:45%"></span></span><span class="val">0.05</span></div>
+      <div class="imp-row"><span class="rk">8</span><span class="var">max_hospital</span><span class="barwrap"><span style="width:45%"></span></span><span class="val">0.05</span></div>
+      <div class="imp-row"><span class="rk">9</span><span class="var">tipo_hospital_monto_Hospital medio</span><span class="barwrap"><span style="width:27%"></span></span><span class="val">0.03</span></div>
+      <div class="imp-row"><span class="rk">10</span><span class="var">min_hospital</span><span class="barwrap"><span style="width:18%"></span></span><span class="val">0.02</span></div>
+    </div>
+  </div>
+
+  <div class="alert-box" style="margin-top:30px;background:rgba(245,158,11,0.06);border-left-color:var(--yellow);color:#ffe6a1" data-aos="fade-up">
+    <i class="fas fa-circle-info" style="color:var(--yellow)"></i>
+    <strong>Limitaciones del modelo:</strong> el modelo se entrenó con datos de 2018 y no incluye información clínica,
+    tipo de prestación, obra social, complejidad del hospital ni tiempos administrativos del expediente. Factores como
+    inflación, cambios presupuestarios o modificaciones en convenios pueden afectar el comportamiento de los depósitos
+    en períodos posteriores. El sistema es una herramienta de apoyo, no un reemplazo del criterio profesional.
+  </div>
+</section>
+
+<!-- 6. DESPLIEGUE -->
+<section id="deploy-info" class="expl">
+  <div data-aos="fade-up">
+    <span class="section-tag"><i class="fas fa-rocket"></i> Fase 6 · Despliegue conceptual</span>
+    <h2 class="section-title"><span class="gradient-text">Propuesta</span> de uso</h2>
+    <p class="section-subtitle">
+      El modelo Extra Trees podría integrarse en una herramienta interna de apoyo administrativo. Recibe información
+      básica del depósito, hospital y provincia y devuelve una clasificación de prioridad orientada por el semáforo
+      conceptual definido en el notebook.
+    </p>
+  </div>
+
+  <div class="deploy-grid">
+    <div class="deploy-card-mini glass" data-aos="zoom-in">
+      <div class="di"><i class="fas fa-traffic-light"></i></div>
+      <h4>Semáforo conceptual</h4>
+      <p>Umbrales 0.40 / 0.60 sobre la probabilidad de la clase Alto.</p>
+    </div>
+    <div class="deploy-card-mini glass" data-aos="zoom-in" data-aos-delay="60">
+      <div class="di"><i class="fas fa-vial"></i></div>
+      <h4>Validación técnica</h4>
+      <p>Revisión de métricas y estabilidad del modelo por ciencia de datos.</p>
+    </div>
+    <div class="deploy-card-mini glass" data-aos="zoom-in" data-aos-delay="120">
+      <div class="di"><i class="fas fa-handshake"></i></div>
+      <h4>Validación operativa</h4>
+      <p>Contraste de predicciones con auditoría y finanzas.</p>
+    </div>
+    <div class="deploy-card-mini glass" data-aos="zoom-in" data-aos-delay="180">
+      <div class="di"><i class="fas fa-flask"></i></div>
+      <h4>Piloto controlado</h4>
+      <p>Pruebas con depósitos históricos o recientes.</p>
+    </div>
+    <div class="deploy-card-mini glass" data-aos="zoom-in" data-aos-delay="240">
+      <div class="di"><i class="fas fa-sliders"></i></div>
+      <h4>Ajuste de umbrales</h4>
+      <p>Definir umbrales del semáforo según capacidad operativa.</p>
+    </div>
+    <div class="deploy-card-mini glass" data-aos="zoom-in" data-aos-delay="300">
+      <div class="di"><i class="fas fa-rotate"></i></div>
+      <h4>Monitoreo y reentrenamiento</h4>
+      <p>Re-evaluar trimestral o semestralmente; vigilar falsos negativos.</p>
+    </div>
+  </div>
+
+  <div data-aos="fade-up" style="margin-top:36px;">
+    <h3 style="font-family:'Space Grotesk',sans-serif;font-size:1.15rem;margin-bottom:10px;">
+      <i class="fas fa-list-ol" style="color:var(--accent)"></i> Plan de implementación
+    </h3>
+    <div class="crisp-table-wrap">
+      <table class="data-table">
+        <thead><tr><th>Etapa</th><th>Acción</th><th>Responsable sugerido</th></tr></thead>
+        <tbody>
+          <tr><td>Validación técnica</td><td>Revisar métricas y estabilidad del modelo</td><td>Equipo de ciencia de datos</td></tr>
+          <tr><td>Validación operativa</td><td>Contrastar predicciones con criterios administrativos reales</td><td>Áreas de auditoría y finanzas</td></tr>
+          <tr><td>Piloto controlado</td><td>Probar el semáforo con depósitos históricos o recientes</td><td>Hospital / Ministerio</td></tr>
+          <tr><td>Ajuste de umbrales</td><td>Definir umbrales de prioridad según capacidad operativa</td><td>Gestión administrativa</td></tr>
+          <tr><td>Implementación</td><td>Integrar el modelo en dashboard o aplicación interna</td><td>Sistemas / Desarrollo</td></tr>
+          <tr><td>Monitoreo</td><td>Medir desempeño y recalibrar periódicamente</td><td>Ciencia de datos + usuarios de negocio</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- 7. CONCLUSIÓN -->
+<section id="concl" class="expl">
+  <div data-aos="fade-up">
+    <span class="section-tag"><i class="fas fa-flag-checkered"></i> Conclusión final</span>
+    <h2 class="section-title"><span class="gradient-text">Reflexiones</span> del trabajo</h2>
+  </div>
+
+  <div class="concl-card glass" data-aos="fade-up">
+    <h3><i class="fas fa-comment-medical"></i> CRISP-DM aplicado de extremo a extremo</h3>
+    <p>
+      La aplicación de la metodología <strong style="color:var(--text)">CRISP-DM</strong> permitió estructurar el proyecto
+      desde la comprensión del problema de negocio hasta una propuesta conceptual de despliegue. La clasificación
+      multiclase inicial permitió comprender la distribución de los montos, pero la reformulación binaria
+      <strong style="color:var(--text)">Alto / No Alto</strong> se adaptó mejor a la necesidad de gestión: detectar
+      depósitos de mayor impacto financiero.
+    </p>
+    <p>
+      Entre los modelos evaluados, <strong style="color:var(--text)">Extra Trees</strong> se destaca como modelo recomendado
+      por su equilibrio entre métricas generales (F1 Macro 69.88%, Balanced Accuracy 72.12%) y, especialmente, su
+      capacidad de detección de la clase Alto (Recall 74.70%). HistGradientBoosting obtuvo mayor accuracy pero un Recall
+      Alto demasiado bajo (49.10%) para el objetivo de negocio.
+    </p>
+    <p>
+      El sistema propuesto puede utilizarse como herramienta de apoyo para priorizar la revisión administrativa de
+      depósitos hospitalarios, siempre acompañado por criterio profesional y monitoreo periódico.
+    </p>
+    <div class="quote">
+      La Ingeniería del Software aplicada a Ciencia de Datos no se limita a entrenar un modelo: implica entender el
+      dominio, modelar el problema, evitar fugas de información, comparar alternativas, evaluar con métricas adecuadas
+      al negocio y proponer un despliegue utilizable.
+    </div>
+  </div>
+</section>
+
+<!-- EQUIPO -->
+<section id="team" class="expl team-section">
+  <div data-aos="fade-up">
+    <span class="section-tag"><i class="fas fa-users"></i> Equipo</span>
+    <h2 class="section-title"><span class="gradient-text">Integrantes</span></h2>
+    <p class="section-subtitle" style="margin-left:auto;margin-right:auto;">
+      Trabajo práctico desarrollado en el marco de la cursada de Ingeniería del Software, sobre la introducción a las
+      metodologías y procesos de Ciencia de Datos.
+    </p>
+  </div>
+
+  <div class="team-grid">
+    <div class="team-card glass" data-aos="zoom-in">
+      <div class="avatar">SS</div>
+      <h4>Sergio Sanchez</h4>
+      <p>Integrante del grupo</p>
+    </div>
+    <div class="team-card glass" data-aos="zoom-in" data-aos-delay="60">
+      <div class="avatar">LR</div>
+      <h4>Leonel Rivera</h4>
+      <p>Integrante del grupo</p>
+    </div>
+    <div class="team-card glass" data-aos="zoom-in" data-aos-delay="120">
+      <div class="avatar">CV</div>
+      <h4>Cristian Vera</h4>
+      <p>Integrante del grupo</p>
+    </div>
+    <div class="team-card glass" data-aos="zoom-in" data-aos-delay="180">
+      <div class="avatar">GS</div>
+      <h4>Gustavo Sobol</h4>
+      <p>Integrante del grupo</p>
+    </div>
+    <div class="team-card glass" data-aos="zoom-in" data-aos-delay="240">
+      <div class="avatar">DV</div>
+      <h4>Dario Verdun</h4>
+      <p>Integrante del grupo</p>
+    </div>
+    <div class="team-card glass" data-aos="zoom-in" data-aos-delay="300">
+      <div class="avatar">CB</div>
+      <h4>Cristian Brandino</h4>
+      <p>Integrante del grupo</p>
+    </div>
+    <div class="team-card glass" data-aos="zoom-in" data-aos-delay="360">
+      <div class="avatar">BS</div>
+      <h4>Bruno Suarez</h4>
+      <p>Integrante del grupo</p>
+    </div>
+    <div class="team-card glass" data-aos="zoom-in" data-aos-delay="420">
+      <div class="avatar">ES</div>
+      <h4>Eduardo Saldivia</h4>
+      <p>Integrante del grupo</p>
+    </div>
+  </div>
+
+  <div class="meta-info" data-aos="fade-up">
+    <div>
+      <i class="fas fa-book"></i>
+      <div class="ttl">Materia</div>
+      <div class="val">Ingeniería del Software</div>
+    </div>
+    <div>
+      <i class="fas fa-university"></i>
+      <div class="ttl">Universidad</div>
+      <div class="val">UGR · Univ. del Gran Rosario</div>
+    </div>
+    <div>
+      <i class="fas fa-calendar"></i>
+      <div class="ttl">Año</div>
+      <div class="val">2026</div>
+    </div>
+    <div>
+      <i class="fas fa-chalkboard-user"></i>
+      <div class="ttl">Docentes</div>
+      <div class="val">Sanseovich · Bria</div>
+    </div>
+  </div>
+</section>
+
+</div><!-- /.docs-wrap -->
+
+<footer>
+  <p>© 2026 · Despliegue conceptual · Sistema de Clasificación de Depósitos Hospitalarios · Universidad del Gran Rosario</p>
+  <p style="margin-top:6px;font-size:0.78rem">Trabajo Práctico · Ingeniería del Software · Introducción a las metodologías y procesos de Ciencia de Datos</p>
+</footer>
+
+<!-- AOS -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/aos/2.3.4/aos.js"></script>
+
+<script>
+// AOS
+AOS.init({duration:800, once:true, offset:80});
+
+// PARTÍCULAS
+(function(){
+  const c = document.getElementById('particles');
+  const n = 28;
+  for(let i=0;i<n;i++){
+    const p = document.createElement('div');
+    p.className='particle';
+    p.style.left = (Math.random()*100)+'%';
+    p.style.animationDuration = (8 + Math.random()*14)+'s';
+    p.style.animationDelay = (Math.random()*8)+'s';
+    p.style.opacity = 0.15 + Math.random()*0.4;
+    const size = 3 + Math.random()*8;
+    p.style.width = size+'px';
+    p.style.height = size+'px';
+    c.appendChild(p);
+  }
+})();
+
+// SIDEBAR ACTIVO
+const navLinks = document.querySelectorAll('.sidebar a');
+const allSections = document.querySelectorAll('section');
+window.addEventListener('scroll', ()=>{
+  let current = '';
+  allSections.forEach(s=>{
+    const top = s.offsetTop - 200;
+    if(window.scrollY >= top) current = s.id;
+  });
+  navLinks.forEach(a=>{
+    a.classList.toggle('active', a.getAttribute('href') === '#'+current);
+  });
+});
+
+// TOPBAR scroll
+const topbar = document.querySelector('.topbar');
+window.addEventListener('scroll', ()=>{
+  if(window.scrollY > 50){
+    topbar.style.background = 'rgba(5,6,15,0.85)';
+    topbar.style.borderBottom = '1px solid rgba(255,255,255,0.05)';
+  } else {
+    topbar.style.background = 'linear-gradient(180deg, rgba(5,6,15,0.7), rgba(5,6,15,0))';
+    topbar.style.borderBottom = 'none';
+  }
+});
+
+// CHART.JS DEFAULTS
+Chart.defaults.color = '#a4a8c7';
+Chart.defaults.borderColor = 'rgba(255,255,255,0.06)';
+Chart.defaults.font.family = "'Inter', sans-serif";
+
+// CHART: Modelos – Accuracy vs F1 Macro
+(function(){
+  const el = document.getElementById('chartModels');
+  if(!el) return;
+  const ctx = el.getContext('2d');
+  new Chart(ctx, {
+    type:'bar',
+    data:{
+      labels:['Baseline','KNN k=10','Árbol prof=7','Random Forest','Extra Trees','HistGradBoost'],
+      datasets:[
+        {
+          label:'Accuracy %',
+          data:[66.63, 72.76, 72.06, 71.46, 71.26, 74.97],
+          backgroundColor:'rgba(108,92,231,0.85)',
+          borderRadius:8
+        },
+        {
+          label:'F1 Macro %',
+          data:[39.99, 69.26, 69.75, 69.74, 69.88, 69.55],
+          backgroundColor:'rgba(34,211,238,0.85)',
+          borderRadius:8
+        }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{
+        legend:{labels:{color:'#a4a8c7'}},
+        tooltip:{callbacks:{label:c=>c.dataset.label+': '+c.parsed.y.toFixed(2)+'%'}}
+      },
+      scales:{
+        x:{grid:{display:false}, ticks:{maxRotation:25, minRotation:0}},
+        y:{grid:{color:'rgba(255,255,255,0.04)'}, ticks:{callback:v=>v+'%'}, suggestedMin:30, suggestedMax:80}
+      }
+    }
+  });
+})();
+
+// CHART: Recall Alto y F1 Alto
+(function(){
+  const el = document.getElementById('chartRecallAlto');
+  if(!el) return;
+  const ctx = el.getContext('2d');
+  new Chart(ctx, {
+    type:'bar',
+    data:{
+      labels:['Baseline','KNN k=10','Árbol prof=7','Random Forest','Extra Trees','HistGradBoost'],
+      datasets:[
+        {
+          label:'Recall Alto %',
+          data:[0, 58.43, 66.57, 71.39, 74.70, 49.10],
+          backgroundColor:[
+            'rgba(160,160,160,0.7)',
+            'rgba(245,158,11,0.85)',
+            'rgba(108,92,231,0.85)',
+            'rgba(168,85,247,0.85)',
+            'rgba(16,185,129,0.95)',
+            'rgba(239,68,68,0.85)'
+          ],
+          borderRadius:8
+        },
+        {
+          label:'F1 Alto %',
+          data:[0, 58.88, 61.39, 62.53, 63.43, 56.70],
+          backgroundColor:'rgba(34,211,238,0.55)',
+          borderRadius:8
+        }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{
+        legend:{labels:{color:'#a4a8c7'}},
+        tooltip:{callbacks:{label:c=>c.dataset.label+': '+c.parsed.y.toFixed(2)+'%'}}
+      },
+      scales:{
+        x:{grid:{display:false}, ticks:{maxRotation:25, minRotation:0}},
+        y:{grid:{color:'rgba(255,255,255,0.04)'}, ticks:{callback:v=>v+'%'}, suggestedMin:0, suggestedMax:80}
+      }
+    }
+  });
+})();
+
+// ====== SIMULADOR (sistema experto de index4, adaptado al dark) ======
+const hospitales = {
+  ba_1: {nombre:"Hospital Nacional A. Posadas",                 provincia:"buenos_aires",    tipo:"Alto",  freq:620, ranking:3,  media:16.1, mediana:15.9, base:0.64},
+  ba_2: {nombre:"Hospital El Cruce Dr. Néstor Kirchner",        provincia:"buenos_aires",    tipo:"Alto",  freq:540, ranking:7,  media:15.8, mediana:15.6, base:0.59},
+  ba_3: {nombre:"Hospital Interzonal General San Martín",       provincia:"buenos_aires",    tipo:"Medio", freq:410, ranking:14, media:15.1, mediana:14.9, base:0.47},
+  ba_4: {nombre:"Hospital Sor María Ludovica",                  provincia:"buenos_aires",    tipo:"Medio", freq:360, ranking:19, media:14.9, mediana:14.7, base:0.43},
+  ba_5: {nombre:"Hospital Evita Pueblo",                        provincia:"buenos_aires",    tipo:"Bajo",  freq:190, ranking:38, media:14.1, mediana:13.9, base:0.30},
+
+  caba_1: {nombre:"Hospital de Pediatría Garrahan",             provincia:"caba",            tipo:"Alto",  freq:610, ranking:2,  media:16.2, mediana:16.0, base:0.66},
+  caba_2: {nombre:"Hospital General de Niños Pedro de Elizalde",provincia:"caba",            tipo:"Medio", freq:420, ranking:13, media:15.2, mediana:15.0, base:0.49},
+  caba_3: {nombre:"Hospital Durand",                            provincia:"caba",            tipo:"Medio", freq:340, ranking:21, media:14.8, mediana:14.7, base:0.43},
+  caba_4: {nombre:"Hospital Fernández",                         provincia:"caba",            tipo:"Medio", freq:320, ranking:24, media:14.7, mediana:14.5, base:0.41},
+  caba_5: {nombre:"Hospital Ramos Mejía",                       provincia:"caba",            tipo:"Bajo",  freq:210, ranking:36, media:14.2, mediana:14.1, base:0.32},
+
+  cordoba_1: {nombre:"Hospital Córdoba",                        provincia:"cordoba",         tipo:"Medio", freq:280, ranking:18, media:14.9, mediana:14.8, base:0.45},
+  cordoba_2: {nombre:"Hospital Rawson",                         provincia:"cordoba",         tipo:"Medio", freq:260, ranking:22, media:14.7, mediana:14.6, base:0.41},
+  cordoba_3: {nombre:"Hospital Misericordia",                   provincia:"cordoba",         tipo:"Medio", freq:230, ranking:26, media:14.5, mediana:14.4, base:0.38},
+  cordoba_4: {nombre:"Hospital San Roque",                      provincia:"cordoba",         tipo:"Bajo",  freq:150, ranking:43, media:13.9, mediana:13.8, base:0.28},
+  cordoba_5: {nombre:"Hospital Infantil Municipal",             provincia:"cordoba",         tipo:"Bajo",  freq:130, ranking:46, media:13.7, mediana:13.6, base:0.25},
+
+  santa_fe_1: {nombre:"Hospital José María Cullen",             provincia:"santa_fe",        tipo:"Medio", freq:300, ranking:20, media:14.8, mediana:14.6, base:0.42},
+  santa_fe_2: {nombre:"Hospital Iturraspe",                     provincia:"santa_fe",        tipo:"Medio", freq:270, ranking:25, media:14.6, mediana:14.5, base:0.39},
+  santa_fe_3: {nombre:"Hospital Provincial del Centenario",     provincia:"santa_fe",        tipo:"Medio", freq:250, ranking:28, media:14.5, mediana:14.4, base:0.37},
+  santa_fe_4: {nombre:"Hospital Eva Perón",                     provincia:"santa_fe",        tipo:"Bajo",  freq:170, ranking:40, media:14.0, mediana:13.9, base:0.29},
+
+  mendoza_1: {nombre:"Hospital Central de Mendoza",             provincia:"mendoza",         tipo:"Medio", freq:310, ranking:17, media:14.9, mediana:14.7, base:0.44},
+  mendoza_2: {nombre:"Hospital Lagomaggiore",                   provincia:"mendoza",         tipo:"Medio", freq:260, ranking:27, media:14.5, mediana:14.4, base:0.38},
+  mendoza_3: {nombre:"Hospital Humberto Notti",                 provincia:"mendoza",         tipo:"Medio", freq:240, ranking:30, media:14.4, mediana:14.2, base:0.36},
+  mendoza_4: {nombre:"Hospital Schestakow",                     provincia:"mendoza",         tipo:"Bajo",  freq:120, ranking:47, media:13.7, mediana:13.6, base:0.25},
+  mendoza_5: {nombre:"Hospital Perrupato",                      provincia:"mendoza",         tipo:"Bajo",  freq:105, ranking:50, media:13.5, mediana:13.4, base:0.23},
+
+  tucuman_1: {nombre:"Hospital Ángel C. Padilla",               provincia:"tucuman",         tipo:"Medio", freq:290, ranking:23, media:14.7, mediana:14.6, base:0.40},
+  tucuman_2: {nombre:"Hospital Centro de Salud Zenón Santillán",provincia:"tucuman",         tipo:"Medio", freq:260, ranking:29, media:14.4, mediana:14.3, base:0.36},
+  tucuman_3: {nombre:"Hospital Avellaneda",                     provincia:"tucuman",         tipo:"Bajo",  freq:170, ranking:42, media:13.9, mediana:13.8, base:0.28},
+  tucuman_4: {nombre:"Maternidad Nuestra Señora de las Mercedes",provincia:"tucuman",        tipo:"Bajo",  freq:150, ranking:45, media:13.8, mediana:13.7, base:0.26},
+
+  rio_negro_1: {nombre:"Hospital Área Programa Bariloche",      provincia:"rio_negro",       tipo:"Medio", freq:220, ranking:31, media:14.3, mediana:14.2, base:0.35},
+  rio_negro_2: {nombre:"Hospital Artémides Zatti",              provincia:"rio_negro",       tipo:"Bajo",  freq:180, ranking:39, media:14.0, mediana:13.9, base:0.29},
+  rio_negro_3: {nombre:"Hospital Francisco López Lima",         provincia:"rio_negro",       tipo:"Bajo",  freq:160, ranking:44, media:13.8, mediana:13.7, base:0.26},
+  rio_negro_4: {nombre:"Hospital Pedro Moguillansky",           provincia:"rio_negro",       tipo:"Bajo",  freq:130, ranking:49, media:13.6, mediana:13.5, base:0.24},
+
+  neuquen_1: {nombre:"Hospital Castro Rendón",                  provincia:"neuquen",         tipo:"Medio", freq:270, ranking:24, media:14.6, mediana:14.5, base:0.39},
+  neuquen_2: {nombre:"Hospital Heller",                         provincia:"neuquen",         tipo:"Bajo",  freq:190, ranking:37, media:14.1, mediana:14.0, base:0.31},
+  neuquen_3: {nombre:"Hospital Bouquet Roldán",                 provincia:"neuquen",         tipo:"Bajo",  freq:150, ranking:48, media:13.7, mediana:13.6, base:0.25},
+  neuquen_4: {nombre:"Hospital Plottier",                       provincia:"neuquen",         tipo:"Bajo",  freq:120, ranking:52, media:13.5, mediana:13.4, base:0.22},
+
+  chubut_1: {nombre:"Hospital Regional Comodoro Rivadavia",     provincia:"chubut",          tipo:"Medio", freq:250, ranking:27, media:14.5, mediana:14.4, base:0.37},
+  chubut_2: {nombre:"Hospital Zonal Trelew",                    provincia:"chubut",          tipo:"Bajo",  freq:180, ranking:41, media:14.0, mediana:13.9, base:0.29},
+  chubut_3: {nombre:"Hospital Zonal Esquel",                    provincia:"chubut",          tipo:"Bajo",  freq:140, ranking:50, media:13.6, mediana:13.5, base:0.24},
+  chubut_4: {nombre:"Hospital Andrés Ísola",                    provincia:"chubut",          tipo:"Bajo",  freq:130, ranking:53, media:13.5, mediana:13.4, base:0.22},
+
+  tdf_1: {nombre:"Hospital Regional Río Grande",                provincia:"tierra_del_fuego",tipo:"Medio", freq:210, ranking:32, media:14.3, mediana:14.2, base:0.35},
+  tdf_2: {nombre:"Hospital Regional Ushuaia",                   provincia:"tierra_del_fuego",tipo:"Medio", freq:200, ranking:34, media:14.2, mediana:14.1, base:0.33},
+  tdf_3: {nombre:"Centro Asistencial Tolhuin",                  provincia:"tierra_del_fuego",tipo:"Bajo",  freq:95,  ranking:55, media:13.4, mediana:13.3, base:0.21},
+  tdf_4: {nombre:"Hospital Modular Río Grande",                 provincia:"tierra_del_fuego",tipo:"Bajo",  freq:85,  ranking:57, media:13.3, mediana:13.2, base:0.20}
+};
+const provincias = {
+  buenos_aires:    {nombre:"Buenos Aires",     media:15.2, base: 0.04},
+  caba:            {nombre:"CABA",             media:15.5, base: 0.05},
+  cordoba:         {nombre:"Córdoba",          media:14.8, base: 0.03},
+  santa_fe:        {nombre:"Santa Fe",         media:14.7, base: 0.02},
+  mendoza:         {nombre:"Mendoza",          media:14.1, base:-0.02},
+  tucuman:         {nombre:"Tucumán",          media:14.0, base:-0.02},
+  rio_negro:       {nombre:"Río Negro",        media:14.0, base:-0.01},
+  neuquen:         {nombre:"Neuquén",          media:14.1, base: 0.00},
+  chubut:          {nombre:"Chubut",           media:13.9, base:-0.02},
+  tierra_del_fuego:{nombre:"Tierra del Fuego", media:13.8, base:-0.02}
+};
+const meses = {1:"Enero",2:"Febrero",3:"Marzo",4:"Abril",5:"Mayo",6:"Junio",7:"Julio",8:"Agosto",9:"Septiembre",10:"Octubre",11:"Noviembre",12:"Diciembre"};
+
+function actualizarHospitalesPorProvincia(){
+  const provinciaSeleccionada = document.getElementById("provincia").value;
+  const selectHospital = document.getElementById("hospital");
+  selectHospital.innerHTML = "";
+  const hospitalesFiltrados = Object.entries(hospitales).filter(
+    ([id, hospital]) => hospital.provincia === provinciaSeleccionada
+  );
+  hospitalesFiltrados.forEach(([id, hospital]) => {
+    const option = document.createElement("option");
+    option.value = id;
+    option.textContent = hospital.nombre;
+    selectHospital.appendChild(option);
+  });
+  actualizarIndicadores();
+}
+function actualizarIndicadores(){
+  const hospitalId = document.getElementById("hospital").value;
+  const provinciaId = document.getElementById("provincia").value;
+  if(!hospitalId) return;
+  const h = hospitales[hospitalId];
+  const p = provincias[provinciaId];
+  document.getElementById("tipoHospital").textContent = h.tipo;
+  document.getElementById("freqHospital").textContent = h.freq;
+  document.getElementById("rankingHospital").textContent = "#" + h.ranking;
+  document.getElementById("mediaHospital").textContent = h.media.toFixed(2);
+  document.getElementById("medianaHospital").textContent = h.mediana.toFixed(2);
+  document.getElementById("mediaProvincia").textContent = p.media.toFixed(2);
+}
+function calcularPrioridad(){
+  const hospitalId = document.getElementById("hospital").value;
+  const provinciaId = document.getElementById("provincia").value;
+  if(!hospitalId) return;
+  const h = hospitales[hospitalId];
+  const p = provincias[provinciaId];
+  const mes = Number(document.getElementById("mes").value);
+  const dia = Number(document.getElementById("dia").value);
+
+  let prob = h.base + p.base;
+  if(h.tipo==="Alto")  prob += 0.08;
+  if(h.tipo==="Medio") prob += 0.02;
+  if(h.tipo==="Bajo")  prob -= 0.04;
+  if(h.freq > 400) prob += 0.04;
+  if(h.freq < 100) prob -= 0.03;
+  if(h.ranking <= 10) prob += 0.05;
+  if(h.ranking >= 40) prob -= 0.04;
+  if(mes===2 || mes===3) prob += 0.08;
+  if(mes===5 || mes===7) prob -= 0.07;
+  if(dia >= 0 && dia <= 4) prob += 0.02;
+
+  prob = Math.max(0.04, Math.min(prob, 0.96));
+  mostrarResultado(prob);
+  agregarCaso(prob, h, p, mes);
+}
+function mostrarResultado(prob){
+  const r = document.getElementById("resultado");
+  const ic = document.getElementById("icono");
+  const tit = document.getElementById("tituloResultado");
+  const desc = document.getElementById("descripcionResultado");
+  const txt = document.getElementById("probabilidadTexto");
+  const barra = document.getElementById("barraProbabilidad");
+
+  r.style.display = "block";
+  r.className = "result";
+  const pct = Math.round(prob * 100);
+  txt.textContent = pct + "%";
+  barra.style.width = pct + "%";
+
+  if(prob >= 0.60){
+    r.classList.add("alta");
+    ic.textContent = "🔴";
+    tit.textContent = "Prioridad alta";
+    desc.textContent = "Se recomienda priorizar la revisión del expediente por posible impacto financiero elevado.";
+    barra.style.background = "linear-gradient(90deg,#ef4444,#b91c1c)";
+  } else if(prob >= 0.40){
+    r.classList.add("manual");
+    ic.textContent = "🟡";
+    tit.textContent = "Revisión manual";
+    desc.textContent = "El caso requiere validación administrativa antes de definir la prioridad final.";
+    barra.style.background = "linear-gradient(90deg,#f59e0b,#b45309)";
+  } else {
+    r.classList.add("estandar");
+    ic.textContent = "🟢";
+    tit.textContent = "Prioridad estándar";
+    desc.textContent = "El depósito puede continuar con el circuito administrativo habitual.";
+    barra.style.background = "linear-gradient(90deg,#10b981,#047857)";
+  }
+}
+function agregarCaso(prob, h, p, mes){
+  const tabla = document.getElementById("tablaCasos");
+  const pct = Math.round(prob * 100);
+  let prioridad = "", accion = "";
+  if(prob >= 0.60){ prioridad = '<span class="tag red">Alta</span>';    accion = "Priorizar revisión"; }
+  else if(prob >= 0.40){ prioridad = '<span class="tag yellow">Manual</span>'; accion = "Validar expediente"; }
+  else { prioridad = '<span class="tag green">Estándar</span>'; accion = "Flujo normal"; }
+  const fila = document.createElement("tr");
+  fila.innerHTML = `
+    <td>${h.nombre}</td>
+    <td>${p.nombre}</td>
+    <td>${meses[mes]}</td>
+    <td>${pct}%</td>
+    <td>${prioridad}</td>
+    <td>${accion}</td>
+  `;
+  tabla.prepend(fila);
+}
+function limpiar(){
+  document.getElementById("provincia").value = "cordoba";
+  actualizarHospitalesPorProvincia();
+  document.getElementById("mes").value = "1";
+  document.getElementById("dia").value = "0";
+  actualizarIndicadores();
+  document.getElementById("resultado").style.display = "none";
+}
+window.addEventListener('load', ()=>{
+  actualizarHospitalesPorProvincia();
+});
+</script>
+</body>
+</html>
+
